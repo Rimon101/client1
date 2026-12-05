@@ -4,6 +4,11 @@ export function bn(value) {
   return String(value ?? '').replace(/\d/g, (d) => BN_DIGITS[Number(d)]);
 }
 
+/** Convert Bengali numerals (০-৯) to ASCII digits, for numeric inputs. */
+export function digitsToEn(value) {
+  return String(value ?? '').replace(/[০-৯]/g, (d) => String(BN_DIGITS.indexOf(d)));
+}
+
 export function bnNumber(value, options = {}) {
   const n = Number(value) || 0;
   return bn(

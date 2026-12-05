@@ -9,6 +9,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { adminChangePin, adminRestoreBackup } from '../lib/api.js';
+import { digitsToEn } from '../lib/utils.js';
 import { readJsonFile } from './adminUtils.js';
 import {
   Button,
@@ -125,7 +126,7 @@ export default function AdminSecurity({ run, reload, confirmAction, notify }) {
               inputMode="numeric"
               autoComplete="current-password"
               value={currentPin}
-              onChange={(event) => setCurrentPin(event.target.value.replace(/\D/g, '').slice(0, 12))}
+              onChange={(event) => setCurrentPin(digitsToEn(event.target.value).replace(/\D/g, '').slice(0, 12))}
               placeholder="••••"
               className={`${inputClass} font-mono-num tracking-widest`}
             />
@@ -136,7 +137,7 @@ export default function AdminSecurity({ run, reload, confirmAction, notify }) {
               inputMode="numeric"
               autoComplete="new-password"
               value={newPin}
-              onChange={(event) => setNewPin(event.target.value.replace(/\D/g, '').slice(0, 12))}
+              onChange={(event) => setNewPin(digitsToEn(event.target.value).replace(/\D/g, '').slice(0, 12))}
               placeholder="••••"
               className={`${inputClass} font-mono-num tracking-widest`}
             />
@@ -147,7 +148,7 @@ export default function AdminSecurity({ run, reload, confirmAction, notify }) {
               inputMode="numeric"
               autoComplete="new-password"
               value={confirmPin}
-              onChange={(event) => setConfirmPin(event.target.value.replace(/\D/g, '').slice(0, 12))}
+              onChange={(event) => setConfirmPin(digitsToEn(event.target.value).replace(/\D/g, '').slice(0, 12))}
               placeholder="••••"
               className={`${inputClass} font-mono-num tracking-widest`}
             />

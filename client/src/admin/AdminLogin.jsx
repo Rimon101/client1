@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Eye, EyeOff, Loader2, Lock } from 'lucide-react';
 import { adminLogin } from '../lib/api.js';
+import { digitsToEn } from '../lib/utils.js';
 
 export default function AdminLogin({ settings, onSuccess, onBack }) {
   const [pin, setPin] = useState('');
@@ -74,7 +75,9 @@ export default function AdminLogin({ settings, onSuccess, onBack }) {
               inputMode="numeric"
               autoComplete="current-password"
               value={pin}
-              onChange={(event) => setPin(event.target.value.replace(/[^\d]/g, '').slice(0, 12))}
+              onChange={(event) =>
+                setPin(digitsToEn(event.target.value).replace(/[^\d]/g, '').slice(0, 12))
+              }
               placeholder="পিন লিখুন"
               className="w-full bg-transparent text-white text-sm outline-none font-mono-num tracking-[0.2em] placeholder:tracking-normal placeholder:font-sans"
             />

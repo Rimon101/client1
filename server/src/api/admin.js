@@ -64,6 +64,7 @@ adminRouter.post('/login', loginLimiter, (req, res) => {
   if (!admin || !verifyPin(pin, admin.pin_hash)) {
     return res.status(401).json({ error: 'পিন সঠিক নয়। আবার চেষ্টা করুন।' });
   }
+  loginLimiter.reset?.(req);
   setAdminSession(res);
   res.json({ ok: true });
 });

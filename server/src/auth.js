@@ -98,7 +98,7 @@ export function createRateLimiter({ windowMs, max, message }) {
   }, Math.max(windowMs, 60000));
   cleanup.unref?.();
 
-  return (req, res, next) => {
+  const limiter = (req, res, next) => {
     const key = req.ip || req.socket?.remoteAddress || 'unknown';
     const t = Date.now();
     let entry = hits.get(key);
@@ -115,4 +115,12 @@ export function createRateLimiter({ windowMs, max, message }) {
     }
     next();
   };
+
+  // A successful sign-in must not eat into the brute-force budget, otherwise
+  // repeated legitimate logins end up locking the correct PIN out.
+  limiter.reset = (req) => {
+    hits.delete(req.ip || req.socket?.remoteAddress || 'unknown');
+  };
+
+  return limiter;
 }
