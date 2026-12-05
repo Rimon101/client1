@@ -1,3 +1,5 @@
+import crypto from 'node:crypto';
+
 export const COLOR_OPTIONS = [
   { id: 'White', label: 'White (সাদা)', hex: '#ffffff' },
   { id: 'Navy Blue', label: 'Navy Blue (নেভি ব্লু)', hex: '#1e3a8a' },
@@ -272,7 +274,10 @@ export function createDefaultSettings() {
       'অসংখ্য সন্তুষ্ট কাস্টমারের ভালোবাসা, বিশ্বাস ও ইতিবাচক রিভিউ নিয়ে এগিয়ে চলছে আমাদের পথচলা। প্রতিটি গ্রাহকের সন্তুষ্টি ও আস্থা অর্জন করাই আমাদের প্রধান অঙ্গীকার।',
     aboutHelpline: '01619502669',
     mobileNotifyEnabled: true,
-    mobileNotifyTopic: 'aponjon-eshop-orders',
+    // A guessable public ntfy topic would expose customer order details, so each
+    // fresh installation gets its own random topic unless NTFY_TOPIC is set.
+    mobileNotifyTopic:
+      process.env.NTFY_TOPIC || `aponjon-eshop-${crypto.randomBytes(4).toString('hex')}`,
     metaPixelId: '',
   };
 }

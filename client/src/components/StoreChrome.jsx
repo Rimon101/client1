@@ -1,15 +1,12 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   BadgeCheck,
-  Bell,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   CircleAlert,
-  Facebook,
   Home,
   LayoutGrid,
-  LogIn,
   Menu,
   MessageCircle,
   Search,
@@ -21,7 +18,15 @@ import {
   Zap,
 } from 'lucide-react';
 import { useApp } from '../AppContext.jsx';
-import { bn, paymentLabel, timeAgoBn, whatsappLink } from '../lib/utils.js';
+import { whatsappLink } from '../lib/utils.js';
+
+function FacebookIcon({ className = 'w-4 h-4' }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden="true">
+      <path d="M22 12.06C22 6.5 17.52 2 12 2S2 6.5 2 12.06c0 5.02 3.66 9.18 8.44 9.94v-7.03H7.9v-2.91h2.54V9.85c0-2.52 1.49-3.91 3.77-3.91 1.09 0 2.24.2 2.24.2v2.46h-1.26c-1.24 0-1.63.77-1.63 1.57v1.89h2.78l-.44 2.91h-2.34V22c4.78-.76 8.44-4.92 8.44-9.94Z" />
+    </svg>
+  );
+}
 
 export function Logo({ settings, size = 'md', showText = true, onClick }) {
   const dims = size === 'sm' ? 'w-9 h-9' : size === 'lg' ? 'w-14 h-14' : 'w-11 h-11 sm:w-12 sm:h-12';
@@ -411,7 +416,6 @@ export function MobileMenu() {
     setComplaintOpen,
     setAboutOpen,
     user,
-    setOpenAbout,
   } = useApp();
   if (!menuOpen) return null;
 
@@ -537,7 +541,7 @@ export function MobileMenu() {
                 rel="noreferrer"
                 className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-[#faf8f3] text-sm font-medium text-neutral-700 text-left"
               >
-                <Facebook className="w-4 h-4 text-[#1877F2]" />
+                <FacebookIcon className="w-4 h-4 text-[#1877F2]" />
                 অফিশিয়াল ফেসবুক পেজ
               </a>
             )}

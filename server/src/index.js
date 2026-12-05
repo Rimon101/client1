@@ -28,6 +28,13 @@ app.use((req, res, next) => {
   next();
 });
 
+// API responses carry customer/admin-specific data and live status; never let a
+// browser or intermediary reuse a stale response after an order or edit.
+app.use('/api', (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+});
+
 app.use(express.json({ limit: '32mb' }));
 app.use(cookieParser());
 

@@ -72,6 +72,10 @@ export function getAccountOrders() {
   return api('/api/auth/orders');
 }
 
+export function createOrder(payload) {
+  return api('/api/orders', { method: 'POST', body: payload });
+}
+
 export function trackOrder(id) {
   return api(`/api/orders/track/${encodeURIComponent(id)}`);
 }

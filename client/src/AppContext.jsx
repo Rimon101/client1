@@ -84,6 +84,25 @@ function readProfile() {
   }
 }
 
+function readMyOrders() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem('aponjon_my_orders_v2') || '[]');
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((order) => order && order.id)
+      .slice(0, 30)
+      .map((order) => ({
+        id: String(order.id),
+        total: Number(order.total) || 0,
+        status: order.status || 'অর্ডার গ্রহণ',
+        createdAt: order.createdAt || '',
+        items: Array.isArray(order.items) ? order.items : [],
+      }));
+  } catch {
+    return [];
+  }
+}
+
 const PAGE_LABELS = {
   home: 'হোম স্টোর',
   shop: 'শপ',
@@ -108,7 +127,10 @@ export function AppProvider({ children }) {
   const [aboutOpen, setAboutOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [directItem, setDirectItem] = useState(null);
   const [successOrder, setSuccessOrder] = useState(null);
+  const [myOrders, setMyOrders] = useState(readMyOrders);
+  const [trackId, setTrackId] = useState('');
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
   const refreshTimer = useRef(null);
@@ -144,14 +166,22 @@ export function AppProvider({ children }) {
   }, [profile]);
 
   useEffect(() => {
-    const onHashChange = () => {
+    localStorage.setItem('aponjon_my_orders_v2', JSON.stringify(myOrders.slice(0, 30)));
+  }, [myOrders]);
+
+  useEffect(() => {
+    const onRouteChange = () => {
       const next = parseView();
       setView(next);
       setMenuOpen(false);
       window.scrollTo({ top: 0, behavior: 'auto' });
     };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    window.addEventListener('hashchange', onRouteChange);
+    window.addEventListener('popstate', onRouteChange);
+    return () => {
+      window.removeEventListener('hashchange', onRouteChange);
+      window.removeEventListener('popstate', onRouteChange);
+    };
   }, []);
 
   useEffect(() => {
@@ -256,9 +286,10 @@ export function AppProvider({ children }) {
     setCart((current) => {
       const next = [...current];
       if (!next[index]) return current;
-      const product = null;
-      const max = product ? 99 : 99;
-      next[index] = { ...next[index], quantity: Math.max(1, Math.min(max, Number(quantity) || 1)) };
+      next[index] = {
+        ...next[index],
+        quantity: Math.max(1, Math.min(99, Number(quantity) || 1)),
+      };
       return next;
     });
   }, []);
@@ -300,11 +331,19 @@ export function AppProvider({ children }) {
 
   const allFreeDelivery = cartItems.length > 0 && cartItems.every((i) => i.product.freeDelivery);
 
+  const checkoutItems = useMemo(() => {
+    if (!directItem) return cartItems;
+    const product = store.products.find((p) => p.id === directItem.productId);
+    if (!product) return [];
+    return [{ ...directItem, product }];
+  }, [cartItems, directItem, store.products]);
+
   const openCheckout = useCallback(() => {
     if (!cartItems.length) {
       showToast('আপনার কার্ট খালি। আগে পণ্য যোগ করুন।', 'error');
       return;
     }
+    setDirectItem(null);
     setCheckoutOpen(true);
     pixelTrack('InitiateCheckout', {
       content_ids: cartItems.map((i) => i.productId),
@@ -314,13 +353,51 @@ export function AppProvider({ children }) {
     });
   }, [cartItems, showToast, subtotal]);
 
+  const buyNow = useCallback(
+    (product, quantity = 1, color) => {
+      if (!product) return;
+      const chosenColor = color || product.colors?.[0] || 'White';
+      const qty = Math.max(1, Math.min(99, Number(quantity) || 1));
+      setDirectItem({ productId: product.id, quantity: qty, color: chosenColor });
+      setCheckoutOpen(true);
+      pixelTrack('InitiateCheckout', {
+        content_ids: [product.id],
+        num_items: qty,
+        value: Number(product.price) * qty,
+        currency: 'BDT',
+      });
+    },
+    [],
+  );
+
+  const closeCheckout = useCallback(() => {
+    setCheckoutOpen(false);
+    setDirectItem(null);
+  }, []);
+
+  const openTrack = useCallback((orderId = '') => {
+    setTrackId(String(orderId || ''));
+    setTrackOpen(true);
+  }, []);
+
   const completeOrder = useCallback(
     (order) => {
       setCheckoutOpen(false);
       setSuccessOrder(order);
-      setCart([]);
+      if (!directItem) setCart([]);
+      setDirectItem(null);
       setView('home');
       window.history.pushState(null, '', window.location.pathname);
+      setMyOrders((current) => {
+        const summary = {
+          id: order.id,
+          total: order.total,
+          status: order.status,
+          createdAt: order.createdAt,
+          items: order.items || [],
+        };
+        return [summary, ...current.filter((item) => item.id !== summary.id)].slice(0, 30);
+      });
       pixelTrack('Purchase', {
         value: order.total,
         currency: 'BDT',
@@ -329,7 +406,7 @@ export function AppProvider({ children }) {
         num_items: order.items?.reduce((sum, i) => sum + i.quantity, 0),
       });
     },
-    [],
+    [directItem],
   );
 
   const saveProfile = useCallback((next) => {
@@ -383,9 +460,17 @@ export function AppProvider({ children }) {
     checkoutOpen,
     setCheckoutOpen,
     openCheckout,
+    closeCheckout,
+    checkoutItems,
+    directItem,
+    buyNow,
     successOrder,
     setSuccessOrder,
     completeOrder,
+    myOrders,
+    trackId,
+    setTrackId,
+    openTrack,
     toast,
     showToast,
   };

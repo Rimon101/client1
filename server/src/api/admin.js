@@ -53,6 +53,7 @@ const normalizePhone = (value) => {
   let phone = String(value || '').replace(/[^\d]/g, '');
   if (phone.startsWith('880')) phone = phone.slice(3);
   else if (phone.startsWith('88')) phone = phone.slice(2);
+  else if (phone.startsWith('0') && phone.length === 11) phone = phone.slice(1);
   return phone;
 };
 
@@ -496,6 +497,9 @@ adminRouter.put('/coupons/:id', (req, res) => {
   const active = req.body?.active !== undefined ? (req.body.active ? 1 : 0) : row.active;
   if (!code) return res.status(400).json({ error: 'কুপন কোড দিন।' });
   if (!value) return res.status(400).json({ error: 'ডিসকাউন্ট পরিমাণ দিন।' });
+  if (discountType === 'percent' && value > 100) {
+    return res.status(400).json({ error: 'শতাংশ ডিসকাউন্ট ১০০ এর বেশি হতে পারে না।' });
+  }
   const duplicate = db
     .prepare('SELECT id FROM coupons WHERE code = ? AND id <> ?')
     .get(code, row.id);
