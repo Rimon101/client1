@@ -1,5 +1,15 @@
 import express from 'express';
-import { db, getSettings, productFromRow, orderFromRow, newOrderId, now, addNotification, uid } from '../db.js';
+import {
+  addNotification,
+  compactOrderItems,
+  db,
+  getSettings,
+  newOrderId,
+  now,
+  orderFromRow,
+  productFromRow,
+  uid,
+} from '../db.js';
 import { getStoreResponse, localDateKey } from './helpers.js';
 import { optionalUser, createRateLimiter } from '../auth.js';
 import { broadcast } from '../sse.js';
@@ -186,15 +196,17 @@ publicRouter.post('/orders', orderLimiter, optionalUser, async (req, res) => {
   const id = newOrderId();
   const timestamp = now();
   const history = [{ status: 'অর্ডার গ্রহণ', at: timestamp }];
-  const itemSnapshots = resolved.map((item) => ({
-    productId: item.product.id,
-    name: item.product.name,
-    price: item.product.price,
-    quantity: item.quantity,
-    color: item.color,
-    image: item.product.image,
-    freeDelivery: item.product.freeDelivery,
-  }));
+  const itemSnapshots = compactOrderItems(
+    resolved.map((item) => ({
+      productId: item.product.id,
+      name: item.product.name,
+      price: item.product.price,
+      quantity: item.quantity,
+      color: item.color,
+      image: item.product.image,
+      freeDelivery: item.product.freeDelivery,
+    })),
+  );
   const paymentStatus = paymentMethod === 'cod' ? 'cod' : 'pending';
 
   try {

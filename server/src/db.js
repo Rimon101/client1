@@ -373,6 +373,30 @@ export function userFromRow(row) {
   };
 }
 
+// Order item snapshots must never carry uploaded image data URLs. A single
+// historical snapshot can contain megabytes of base64; returning all orders
+// then exhausts the 512 MB Machine. Keep a compact media reference instead so
+// order screens still have an image URL without shipping the image bytes.
+export function compactOrderItem(item) {
+  if (!item || typeof item !== 'object') return item;
+  const image = typeof item.image === 'string' ? item.image : '';
+  if (image && !image.startsWith('data:image/')) {
+    return { ...item, image };
+  }
+  if (item.productId) {
+    return {
+      ...item,
+      image: `/media/products/${encodeURIComponent(String(item.productId))}/main.webp`,
+    };
+  }
+  const { image: _image, ...rest } = item;
+  return rest;
+}
+
+export function compactOrderItems(items) {
+  return Array.isArray(items) ? items.map(compactOrderItem) : [];
+}
+
 export function orderFromRow(row) {
   if (!row) return null;
   return {
@@ -382,7 +406,7 @@ export function orderFromRow(row) {
     phone: row.phone,
     address: row.address,
     area: row.area,
-    items: safeJson(row.items, []),
+    items: compactOrderItems(safeJson(row.items, [])),
     subtotal: row.subtotal,
     deliveryFee: row.delivery_fee,
     discount: row.discount,

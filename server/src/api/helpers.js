@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import {
+  compactOrderItems,
   db,
   getSettings,
   productFromRow,
@@ -467,7 +468,7 @@ export function restoreBackup(data) {
         String(o.phone || ''),
         String(o.address || ''),
         o.area === 'outside' ? 'outside' : 'dhaka',
-        JSON.stringify(arr(o.items)),
+        JSON.stringify(compactOrderItems(arr(o.items))),
         Number(o.subtotal) || 0,
         Number(o.deliveryFee) || 0,
         Number(o.discount) || 0,
