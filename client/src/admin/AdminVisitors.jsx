@@ -2,7 +2,8 @@ import React, { useMemo } from 'react';
 import { Eye, RotateCcw, Smartphone, TrendingUp } from 'lucide-react';
 import { adminClearVisitors } from '../lib/api.js';
 import { bn, dateTimeBn, filterByQuery } from './adminUtils.js';
-import { Button, Card, EmptyState, SectionTitle, Spinner } from './AdminUI.jsx';
+import { Button, Card, EmptyState, Pagination, SectionTitle } from './AdminUI.jsx';
+import { usePagination } from '../lib/hooks.js';
 
 export default function AdminVisitors({ data, query, run, reload, confirmAction }) {
   const stats = data.visitorStats || { today: 0, total: 0, mobile: 0, desktop: 0 };
@@ -13,6 +14,7 @@ export default function AdminVisitors({ data, query, run, reload, confirmAction 
       ),
     [data.visitors, query],
   );
+  const pager = usePagination(visitors, 25, query);
 
   const reset = async () => {
     const confirmed = await confirmAction({
@@ -96,7 +98,7 @@ export default function AdminVisitors({ data, query, run, reload, confirmAction 
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-50">
-                {visitors.map((visitor) => (
+                {pager.pageItems.map((visitor) => (
                   <tr key={visitor.id} className="hover:bg-neutral-50/70">
                     <td className="py-3 pr-3 text-neutral-600 whitespace-nowrap">
                       {dateTimeBn(visitor.timestamp)}
@@ -118,8 +120,14 @@ export default function AdminVisitors({ data, query, run, reload, confirmAction 
                 ))}
               </tbody>
             </table>
+            <Pagination
+              page={pager.page}
+              pageCount={pager.pageCount}
+              total={pager.total}
+              onChange={pager.setPage}
+            />
             <div className="mt-3 text-[10px] text-neutral-400">
-              সর্বশেষ {bn(visitors.length)} টি ভিজিট দেখানো হচ্ছে।
+              সর্বশেষ {bn(pager.total)} টি ভিজিটের মধ্যে {bn(pager.pageItems.length)} টি দেখানো হচ্ছে।
             </div>
           </div>
         )}

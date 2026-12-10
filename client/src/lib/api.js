@@ -7,13 +7,14 @@ export class ApiError extends Error {
   }
 }
 
-export async function api(path, { method = 'GET', body, headers = {}, signal } = {}) {
+export async function api(path, { method = 'GET', body, headers = {}, signal, cache } = {}) {
   const options = {
     method,
     credentials: 'same-origin',
     headers: { ...headers },
     signal,
   };
+  if (cache) options.cache = cache;
   if (body !== undefined) {
     options.headers['Content-Type'] = 'application/json';
     options.body = JSON.stringify(body);
@@ -48,8 +49,9 @@ export const apiPost = (path, body) => api(path, { method: 'POST', body });
 export const apiPut = (path, body) => api(path, { method: 'PUT', body });
 export const apiDelete = (path) => api(path, { method: 'DELETE' });
 
-export async function getStore() {
-  return api('/api/store');
+export async function getStore({ fresh = false } = {}) {
+  if (!fresh) return api('/api/store', { cache: 'default' });
+  return api(`/api/store?ts=${Date.now()}`, { cache: 'no-store' });
 }
 
 export async function getMe() {

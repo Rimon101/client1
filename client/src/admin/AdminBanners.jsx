@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -30,11 +30,13 @@ import {
   Card,
   EmptyState,
   Field,
+  Pagination,
   SectionTitle,
   Spinner,
   Switch,
   inputClass,
 } from './AdminUI.jsx';
+import { usePagination } from '../lib/hooks.js';
 
 export default function AdminBanners({ data, query, run, reload, confirmAction, notify }) {
   const settings = data.settings;
@@ -62,16 +64,21 @@ export default function AdminBanners({ data, query, run, reload, confirmAction, 
     setTimer(buildTimerValues(settings.flashSaleEndAt));
   }, [settings]);
 
-  const banners = (data.banners || []).filter((banner) =>
-    filterByQuery(query, [banner.alt, banner.id]),
+  const banners = useMemo(
+    () =>
+      (data.banners || []).filter((banner) =>
+        filterByQuery(query, [banner.alt, banner.id]),
+      ),
+    [data.banners, query],
   );
+  const pager = usePagination(banners, 8, query);
 
   const upload = async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
     setUploading(true);
     try {
-      const dataUrl = await compressImage(file, 2000, 0.82);
+      const dataUrl = await compressImage(file, 1600, 0.8);
       setSrc(dataUrl);
       notify('ব্যানার ছবি আপলোড হয়েছে।', 'success');
     } catch (error) {
@@ -199,6 +206,8 @@ export default function AdminBanners({ data, query, run, reload, confirmAction, 
                 src={src}
                 alt="ব্যানার প্রিভিউ"
                 className="w-full max-h-28 object-cover rounded-xl border border-neutral-200"
+                loading="lazy"
+                decoding="async"
                 onError={(event) => {
                   event.currentTarget.style.display = 'none';
                 }}
@@ -332,7 +341,9 @@ export default function AdminBanners({ data, query, run, reload, confirmAction, 
           </EmptyState>
         ) : (
           <div className="mt-4 space-y-3">
-            {banners.map((banner, index) => (
+            {pager.pageItems.map((banner, index) => {
+              const globalIndex = (pager.page - 1) * pager.pageSize + index;
+              return (
               <div
                 key={banner.id}
                 className="rounded-2xl border border-neutral-200 p-2.5 flex flex-wrap items-center gap-3"
@@ -343,6 +354,7 @@ export default function AdminBanners({ data, query, run, reload, confirmAction, 
                     alt={banner.alt}
                     className="w-full h-full object-cover"
                     loading="lazy"
+                    decoding="async"
                     onError={(event) => {
                       event.currentTarget.style.visibility = 'hidden';
                     }}
@@ -351,14 +363,14 @@ export default function AdminBanners({ data, query, run, reload, confirmAction, 
                 <div className="min-w-0 flex-1">
                   <div className="text-xs font-bold leading-snug line-clamp-2">{banner.alt}</div>
                   <div className="mt-1 text-[10px] text-neutral-400 font-mono-num">
-                    ক্রম: #{bn(banner.sort || index + 1)}
+                    ক্রম: #{bn(banner.sort || globalIndex + 1)}
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => reorder(banner, -1)}
-                    disabled={index === 0}
+                    disabled={globalIndex === 0}
                     aria-label="উপরে সরান"
                     className="w-8 h-8 rounded-lg bg-neutral-100 hover:bg-neutral-200 disabled:opacity-40 text-neutral-600 flex items-center justify-center"
                   >
@@ -367,7 +379,7 @@ export default function AdminBanners({ data, query, run, reload, confirmAction, 
                   <button
                     type="button"
                     onClick={() => reorder(banner, 1)}
-                    disabled={index === banners.length - 1}
+                    disabled={globalIndex === banners.length - 1}
                     aria-label="নিচে সরান"
                     className="w-8 h-8 rounded-lg bg-neutral-100 hover:bg-neutral-200 disabled:opacity-40 text-neutral-600 flex items-center justify-center"
                   >
@@ -396,7 +408,14 @@ export default function AdminBanners({ data, query, run, reload, confirmAction, 
                   </button>
                 </div>
               </div>
-            ))}
+              );
+            })}
+            <Pagination
+              page={pager.page}
+              pageCount={pager.pageCount}
+              total={pager.total}
+              onChange={pager.setPage}
+            />
           </div>
         )}
       </Card>

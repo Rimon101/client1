@@ -126,7 +126,7 @@ export const formatFileSize = (bytes) => {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 };
 
-export function compressImage(file, maxWidth = 1400, quality = 0.82) {
+export function compressImage(file, maxWidth = 1200, quality = 0.8) {
   return new Promise((resolve, reject) => {
     if (!file) {
       reject(new Error('কোনো ছবি নির্বাচন করা হয়নি।'));

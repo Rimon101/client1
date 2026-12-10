@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../AppContext.jsx';
 import { COLOR_OPTIONS } from '../lib/constants.js';
+import { pixelTrack } from '../lib/pixel.js';
 import { discountPercent, taka } from '../lib/utils.js';
 
 export default function ProductModal() {
@@ -41,6 +42,14 @@ export default function ProductModal() {
     setImageError(false);
     setActiveImage(product.image);
     setColor(product.colors?.[0] || 'White');
+    pixelTrack('ViewContent', {
+      content_ids: [product.id],
+      content_name: product.name,
+      content_type: 'product',
+      content_category: product.category,
+      value: Number(product.price) || 0,
+      currency: 'BDT',
+    });
   }, [product]);
 
   useEffect(() => {
@@ -134,6 +143,8 @@ export default function ProductModal() {
                     alt={`${product.name} ছবি ${index + 1}`}
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-cover"
+                    loading="lazy"
+                    decoding="async"
                   />
                 </button>
               ))}
@@ -157,6 +168,8 @@ export default function ProductModal() {
                 referrerPolicy="no-referrer"
                 onError={() => setImageError(true)}
                 className="w-full h-full object-cover"
+                loading="eager"
+                decoding="async"
               />
             )}
           </div>
@@ -166,7 +179,7 @@ export default function ProductModal() {
               {product.category}
             </span>
             {product.freeDelivery && (
-              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#12a800] text-white text-xs font-bold">
+              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#0f7a00] text-white text-xs font-bold">
                 <Truck className="w-3.5 h-3.5" />
                 ফ্রি হোম ডেলিভারি
               </span>
@@ -308,7 +321,7 @@ export default function ProductModal() {
             <div className="flex items-center gap-2.5">
               <Truck className="w-4 h-4 text-[#15803d] shrink-0" />
               {product.freeDelivery ? (
-                <span className="font-bold text-[#12a800]">
+                <span className="font-bold text-[#0f7a00]">
                   ফ্রি হোম ডেলিভারি (সারা বাংলাদেশ ৳০ ডেলিভারি চার্জ)
                 </span>
               ) : (

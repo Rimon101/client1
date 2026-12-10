@@ -50,6 +50,7 @@ export default function AdminLogin({ settings, onSuccess, onBack }) {
               alt="এডমিন লোগো"
               referrerPolicy="no-referrer"
               className="w-full h-full object-cover scale-[1.08]"
+              decoding="async"
             />
           </span>
           <h1 className="font-display text-xl font-bold text-[#f4c41c]">

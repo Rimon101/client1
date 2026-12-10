@@ -254,7 +254,7 @@ export function createDefaultSettings() {
     flashSaleTitle: 'ফ্ল্যাশ সেল',
     flashSaleSubtitle: 'বিশেষ ছাড় — দ্রুত অর্ডার করুন!',
     liveToastEnabled: true,
-    liveToastIntervalSec: 15,
+    liveToastIntervalSec: 5,
     enabledPayments: {
       cod: true,
       bkash: true,

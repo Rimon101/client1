@@ -25,7 +25,7 @@ import {
   sumBy,
   dateTimeBn,
 } from './adminUtils.js';
-import { Card, EmptyState, SectionTitle, Spinner, StatusBadge } from './AdminUI.jsx';
+import { Card, EmptyState, SectionTitle, StatusBadge } from './AdminUI.jsx';
 
 const PERIODS = [
   { id: 'month', label: 'এই মাস' },
@@ -129,8 +129,14 @@ function SalesChart({ series, period, loading }) {
 
   if (loading) {
     return (
-      <div className="h-[300px] flex items-center justify-center text-neutral-400">
-        <Spinner className="w-6 h-6" />
+      <div className="h-[300px] flex items-end gap-2 px-4 pb-6 pt-10" aria-label="চার্ট লোড হচ্ছে">
+        {Array.from({ length: 14 }).map((_, index) => (
+          <div
+            key={index}
+            className="flex-1 rounded-t-md bg-neutral-100 animate-pulse"
+            style={{ height: `${28 + ((index * 17) % 58)}%` }}
+          />
+        ))}
       </div>
     );
   }

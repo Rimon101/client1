@@ -86,7 +86,7 @@ export default function CartPage() {
           <div className="flex items-center justify-between gap-2 mb-2.5">
             <div className="flex items-center gap-2">
               <CheckCircle2
-                className={`w-4 h-4 ${hasProfile && !editing ? 'text-[#12a800]' : 'text-[#b87e06]'}`}
+                className={`w-4 h-4 ${hasProfile && !editing ? 'text-[#0f7a00]' : 'text-[#b87e06]'}`}
               />
               <h3 className="font-display text-sm font-bold text-[#141518]">
                 কার্ট রেজিস্ট্রেশন ও সেটআপ ফর্ম
@@ -108,7 +108,7 @@ export default function CartPage() {
               <div className="font-semibold text-[#141518]">{profile.name}</div>
               <div className="font-mono-num text-neutral-600">{profile.phone}</div>
               <div className="text-neutral-600">{profile.address}</div>
-              <div className="pt-1 text-xs font-semibold text-[#12a800]">
+              <div className="pt-1 text-xs font-semibold text-[#0f7a00]">
                 কার্ট সেটআপ সম্পন্ন হয়েছে — এখন সহজেই চেকআউট করতে পারবেন
               </div>
             </div>
@@ -193,7 +193,11 @@ export default function CartPage() {
                     src={item.product.image}
                     alt={item.product.name}
                     referrerPolicy="no-referrer"
+                    width={80}
+                    height={80}
                     className="w-20 h-20 rounded-xl object-cover shrink-0 bg-white"
+                    loading="lazy"
+                    decoding="async"
                   />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-start justify-between gap-2">

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BarChart3,
   Bell,
@@ -35,22 +35,20 @@ import {
   timeAgoBn,
   todayBn,
 } from './adminUtils.js';
-import {
-  ConfirmDialog,
-  Toast,
-  Spinner,
-} from './AdminUI.jsx';
+import { ConfirmDialog, PageSkeleton, Toast } from './AdminUI.jsx';
 import AdminLogin from './AdminLogin.jsx';
-import AdminDashboard from './AdminDashboard.jsx';
-import AdminProducts from './AdminProducts.jsx';
-import AdminOrders from './AdminOrders.jsx';
-import AdminCategories from './AdminCategories.jsx';
-import AdminCoupons from './AdminCoupons.jsx';
-import AdminUsers from './AdminUsers.jsx';
-import AdminSettings from './AdminSettings.jsx';
-import AdminBanners from './AdminBanners.jsx';
-import AdminVisitors from './AdminVisitors.jsx';
-import AdminSecurity from './AdminSecurity.jsx';
+import { useDebouncedValue } from '../lib/hooks.js';
+
+const AdminDashboard = lazy(() => import('./AdminDashboard.jsx'));
+const AdminProducts = lazy(() => import('./AdminProducts.jsx'));
+const AdminOrders = lazy(() => import('./AdminOrders.jsx'));
+const AdminCategories = lazy(() => import('./AdminCategories.jsx'));
+const AdminCoupons = lazy(() => import('./AdminCoupons.jsx'));
+const AdminUsers = lazy(() => import('./AdminUsers.jsx'));
+const AdminSettings = lazy(() => import('./AdminSettings.jsx'));
+const AdminBanners = lazy(() => import('./AdminBanners.jsx'));
+const AdminVisitors = lazy(() => import('./AdminVisitors.jsx'));
+const AdminSecurity = lazy(() => import('./AdminSecurity.jsx'));
 
 const TAB_ICONS = {
   dashboard: LayoutDashboard,
@@ -69,12 +67,27 @@ const PAGE_ICONS = {
   ...TAB_ICONS,
 };
 
+const PAGE_COMPONENTS = {
+  dashboard: AdminDashboard,
+  products: AdminProducts,
+  orders: AdminOrders,
+  categories: AdminCategories,
+  coupons: AdminCoupons,
+  users: AdminUsers,
+  settings: AdminSettings,
+  banners: AdminBanners,
+  visitors: AdminVisitors,
+  security: AdminSecurity,
+};
+
 export default function AdminApp() {
   const [phase, setPhase] = useState('checking');
   const [bootstrap, setBootstrap] = useState(null);
   const [data, setData] = useState(null);
   const [tab, setTab] = useState('dashboard');
   const [query, setQuery] = useState('');
+  const debouncedQuery = useDebouncedValue(query, 220);
+  const filterQuery = query.trim() ? debouncedQuery : '';
   const [menuOpen, setMenuOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
   const [toast, setToast] = useState(null);
@@ -275,13 +288,13 @@ export default function AdminApp() {
     goStore();
   };
 
-  const navigate = (nextTab) => {
+  const navigate = useCallback((nextTab) => {
     setTab(nextTab);
     setMenuOpen(false);
     setBellOpen(false);
     setQuery('');
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  }, []);
 
   const openBell = async () => {
     const next = !bellOpen;
@@ -306,13 +319,32 @@ export default function AdminApp() {
     }
   };
 
+  const pageProps = useMemo(
+    () => ({
+      data,
+      query: filterQuery,
+      run,
+      reload,
+      confirmAction,
+      notify: showToast,
+      version,
+      onNavigate: navigate,
+    }),
+    [data, filterQuery, run, reload, confirmAction, showToast, version, navigate],
+  );
+
+  const page = useMemo(() => {
+    if (!data) return null;
+    const Component = PAGE_COMPONENTS[tab] || AdminDashboard;
+    return <Component {...pageProps} />;
+  }, [data, tab, pageProps]);
+
   if (phase === 'checking') {
     return (
-      <div className="min-h-dvh bg-[#0c0d10] text-white flex flex-col items-center justify-center gap-3">
-        <div className="w-14 h-14 rounded-full border-2 border-[#f4c41c] flex items-center justify-center">
-          <Spinner className="w-6 h-6 text-[#f4c41c]" />
+      <div className="min-h-dvh bg-[#0c0d10] text-white p-4 sm:p-6">
+        <div className="max-w-[1600px] mx-auto">
+          <PageSkeleton dark />
         </div>
-        <p className="text-xs text-neutral-400">এডমিন প্যানেল লোড হচ্ছে...</p>
       </div>
     );
   }
@@ -358,8 +390,10 @@ export default function AdminApp() {
 
   if (!data) {
     return (
-      <div className="min-h-dvh bg-[#0c0d10] flex items-center justify-center">
-        <Spinner className="w-7 h-7 text-[#f4c41c]" />
+      <div className="min-h-dvh bg-[#0c0d10] p-4 sm:p-6">
+        <div className="max-w-[1600px] mx-auto">
+          <PageSkeleton dark />
+        </div>
       </div>
     );
   }
@@ -368,29 +402,6 @@ export default function AdminApp() {
   const meta = ADMIN_TAB_META[tab] || ADMIN_TAB_META.dashboard;
   const PageIcon = PAGE_ICONS[tab] || LayoutDashboard;
   const unread = data.notifications?.filter((notification) => !notification.read).length || 0;
-  const pageProps = {
-    data,
-    query,
-    run,
-    reload,
-    confirmAction,
-    notify: showToast,
-    version,
-    onNavigate: navigate,
-  };
-
-  let page = null;
-  if (tab === 'dashboard') page = <AdminDashboard {...pageProps} />;
-  else if (tab === 'products') page = <AdminProducts {...pageProps} />;
-  else if (tab === 'orders') page = <AdminOrders {...pageProps} />;
-  else if (tab === 'categories') page = <AdminCategories {...pageProps} />;
-  else if (tab === 'coupons') page = <AdminCoupons {...pageProps} />;
-  else if (tab === 'users') page = <AdminUsers {...pageProps} />;
-  else if (tab === 'settings') page = <AdminSettings {...pageProps} />;
-  else if (tab === 'banners') page = <AdminBanners {...pageProps} />;
-  else if (tab === 'visitors') page = <AdminVisitors {...pageProps} />;
-  else if (tab === 'security') page = <AdminSecurity {...pageProps} />;
-
   return (
     <div className="min-h-dvh bg-[#0c0d10] text-white flex flex-col lg:flex-row">
       {menuOpen && (
@@ -415,6 +426,7 @@ export default function AdminApp() {
                   alt="এডমিন লোগো"
                   referrerPolicy="no-referrer"
                   className="w-full h-full object-cover scale-[1.08]"
+                  decoding="async"
                 />
               </span>
               <div className="min-w-0">
@@ -628,6 +640,7 @@ export default function AdminApp() {
                   src={settings.logoUrl || '/assets/brand/logo.jpg'}
                   alt="Admin"
                   className="w-full h-full object-cover"
+                  decoding="async"
                 />
               </span>
               <span className="text-xs font-bold text-neutral-200">Admin</span>
@@ -658,11 +671,9 @@ export default function AdminApp() {
             </div>
 
             {refreshing ? (
-              <div className="flex items-center justify-center py-24">
-                <Spinner className="w-7 h-7 text-[#f4c41c]" />
-              </div>
+              <PageSkeleton dark />
             ) : (
-              page
+              <Suspense fallback={<PageSkeleton dark />}>{page}</Suspense>
             )}
           </div>
         </main>

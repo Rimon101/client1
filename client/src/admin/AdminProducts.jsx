@@ -5,9 +5,9 @@ import {
   ImagePlus,
   Pencil,
   Plus,
+  Star,
   Trash2,
   Truck,
-  Upload,
 } from 'lucide-react';
 import { COLOR_IDS, COLOR_OPTIONS } from '../lib/constants.js';
 import { adminCreateProduct, adminDeleteProduct, adminUpdateProduct } from '../lib/api.js';
@@ -23,13 +23,14 @@ import {
   Card,
   EmptyState,
   Field,
+  Pagination,
   SectionTitle,
   Spinner,
-  Switch,
   inputClass,
   selectClass,
   textareaClass,
 } from './AdminUI.jsx';
+import { usePagination } from '../lib/hooks.js';
 
 const blankForm = (categories) => ({
   name: '',
@@ -39,8 +40,7 @@ const blankForm = (categories) => ({
   price: '',
   oldPrice: '',
   discountLabel: '',
-  image: '',
-  gallery: '',
+  images: [],
   shortDesc: '',
   specs: '',
   colors: [...COLOR_IDS],
@@ -54,6 +54,7 @@ export default function AdminProducts({ data, query, run, reload, confirmAction,
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [imageUrl, setImageUrl] = useState('');
   const fileRef = useRef(null);
 
   const set = (key, value) => setForm((current) => ({ ...current, [key]: value }));
@@ -65,15 +66,22 @@ export default function AdminProducts({ data, query, run, reload, confirmAction,
       ),
     [data.products, query],
   );
+  const pager = usePagination(products, 20, query);
 
   const resetForm = () => {
     setEditingId(null);
     setForm(blankForm(categories));
+    setImageUrl('');
     if (fileRef.current) fileRef.current.value = '';
   };
 
   const startEdit = (product) => {
+    const images = [...new Set([product.image, ...(product.galleryImages || [])].filter(Boolean))];
+    if (images.length > 5) {
+      notify('সর্বোচ্চ ৫টি ছবি দেখানো হয়েছে; বাড়তি ছবি বাদ যাবে।', 'error');
+    }
     setEditingId(product.id);
+    setImageUrl('');
     setForm({
       name: product.name,
       category: product.category,
@@ -82,8 +90,7 @@ export default function AdminProducts({ data, query, run, reload, confirmAction,
       price: String(product.price ?? ''),
       oldPrice: String(product.oldPrice ?? ''),
       discountLabel: product.discountLabel || '',
-      image: product.image || '',
-      gallery: (product.galleryImages || []).join('\n'),
+      images: images.slice(0, 5),
       shortDesc: product.shortDesc || '',
       specs: (product.specs || []).join('\n'),
       colors: product.colors?.length ? product.colors : [...COLOR_IDS],
@@ -103,20 +110,82 @@ export default function AdminProducts({ data, query, run, reload, confirmAction,
     });
   };
 
-  const uploadImage = async (event) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
+  const uploadImages = async (event) => {
+    const files = Array.from(event.target.files || []);
+    if (!files.length) return;
+    const remaining = Math.max(0, 5 - form.images.length);
+    if (!remaining) {
+      notify('সর্বোচ্চ ৫টি ছবি যোগ করা যাবে।', 'error');
+      if (fileRef.current) fileRef.current.value = '';
+      return;
+    }
+    const selected = files.slice(0, remaining);
+    const skipped = files.length - selected.length;
     setUploading(true);
     try {
-      const dataUrl = await compressImage(file, 1400, 0.82);
-      set('image', dataUrl);
-      notify('ছবি আপলোড হয়েছে।', 'success');
+      const results = await Promise.allSettled(
+        selected.map((file) => compressImage(file, 1200, 0.8)),
+      );
+      const uploaded = results
+        .filter((result) => result.status === 'fulfilled')
+        .map((result) => result.value);
+      const failed = results.length - uploaded.length;
+      if (!uploaded.length) {
+        const firstError = results.find((result) => result.status === 'rejected');
+        throw new Error(firstError?.reason?.message || 'ছবি আপলোড করা যায়নি।');
+      }
+      setForm((current) => ({
+        ...current,
+        images: [...new Set([...current.images, ...uploaded])].slice(0, 5),
+      }));
+      if (skipped) {
+        notify(`${uploaded.length}টি ছবি আপলোড হয়েছে। সর্বোচ্চ ৫টি ছবি রাখা যাবে।`, 'success');
+      } else if (failed) {
+        notify(`${uploaded.length}টি ছবি আপলোড হয়েছে, ${failed}টি বাদ গেছে।`, 'success');
+      } else {
+        notify(`${uploaded.length}টি ছবি আপলোড হয়েছে।`, 'success');
+      }
     } catch (error) {
       notify(error.message || 'ছবি আপলোড করা যায়নি।', 'error');
     } finally {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = '';
     }
+  };
+
+  const removeImage = (index) => {
+    setForm((current) => ({
+      ...current,
+      images: current.images.filter((_, itemIndex) => itemIndex !== index),
+    }));
+  };
+
+  const makeMainImage = (index) => {
+    setForm((current) => {
+      if (index <= 0 || index >= current.images.length) return current;
+      const images = [...current.images];
+      const [picked] = images.splice(index, 1);
+      return { ...current, images: [picked, ...images] };
+    });
+  };
+
+  const addImageUrl = () => {
+    const url = imageUrl.trim();
+    if (!url) return;
+    if (form.images.length >= 5) {
+      notify('সর্বোচ্চ ৫টি ছবি যোগ করা যাবে।', 'error');
+      return;
+    }
+    if (!/^(https?:\/\/|\/|data:image\/)/i.test(url)) {
+      notify('সঠিক ছবির URL দিন (https://... অথবা /assets/...)।', 'error');
+      return;
+    }
+    if (form.images.includes(url)) {
+      notify('এই ছবিটি আগে থেকেই যোগ করা আছে।', 'error');
+      return;
+    }
+    setForm((current) => ({ ...current, images: [...current.images, url] }));
+    setImageUrl('');
   };
 
   const submit = async (event) => {
@@ -140,11 +209,8 @@ export default function AdminProducts({ data, query, run, reload, confirmAction,
       price: Number(form.price) || 0,
       oldPrice: Number(form.oldPrice) || 0,
       discountLabel: form.discountLabel.trim(),
-      image: form.image.trim(),
-      galleryImages: form.gallery
-        .split('\n')
-        .map((line) => line.trim())
-        .filter(Boolean),
+      image: form.images[0]?.trim() || '',
+      galleryImages: form.images.slice(1).map((image) => image.trim()).filter(Boolean),
       sold: Math.max(0, Number(form.sold) || 0),
       left: Math.max(0, Number(form.left) || 0),
       colors: form.colors,
@@ -324,64 +390,121 @@ export default function AdminProducts({ data, query, run, reload, confirmAction,
             </Field>
           </div>
 
-          <Field label="পণ্যের ছবি (ফাইল আপলোড বা লিংক)">
-            <div className="flex gap-2">
+          <div>
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <div>
+                <span className="text-xs font-bold text-neutral-700">পণ্যের ছবি</span>
+                <span className="ml-1 text-[11px] text-neutral-400">
+                  (১–৫টি, প্রথমটি প্রধান ছবি)
+                </span>
+              </div>
+              <span
+                className={cx(
+                  'text-[11px] font-semibold',
+                  form.images.length >= 5 ? 'text-emerald-600' : 'text-neutral-400',
+                )}
+              >
+                {bn(form.images.length)}/৫
+              </span>
+            </div>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              multiple
+              onChange={uploadImages}
+              className="hidden"
+            />
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+              {form.images.map((src, index) => (
+                <div
+                  key={`${src.slice(0, 24)}-${index}`}
+                  className="group relative aspect-square overflow-hidden rounded-xl border border-neutral-200 bg-neutral-50"
+                >
+                  <img
+                    src={src}
+                    alt={`পণ্যের ছবি ${index + 1}`}
+                    className="h-full w-full object-cover"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  {index === 0 ? (
+                    <span className="absolute left-1 top-1 inline-flex items-center gap-0.5 rounded-md bg-[#f4c41c] px-1.5 py-0.5 text-[9px] font-bold text-[#141518] shadow-sm">
+                      <Star className="h-2.5 w-2.5 fill-current" /> প্রধান
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => makeMainImage(index)}
+                      className="absolute left-1 top-1 rounded-md bg-black/65 px-1.5 py-0.5 text-[9px] font-bold text-white opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100"
+                    >
+                      প্রধান করুন
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => removeImage(index)}
+                    aria-label={`ছবি ${index + 1} সরান`}
+                    className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-black/65 text-white transition-colors hover:bg-red-600"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </button>
+                </div>
+              ))}
+              {form.images.length < 5 && (
+                <button
+                  type="button"
+                  onClick={() => fileRef.current?.click()}
+                  disabled={uploading}
+                  className="flex aspect-square flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-neutral-300 bg-neutral-50 px-1 text-center text-[10px] font-semibold text-neutral-500 transition-colors hover:border-[#c98e0b] hover:bg-[#fff9e6] hover:text-[#8a6200] disabled:cursor-wait disabled:opacity-60"
+                >
+                  {uploading ? (
+                    <Spinner className="h-4 w-4" />
+                  ) : (
+                    <ImagePlus className="h-5 w-5" />
+                  )}
+                  <span>
+                    {uploading
+                      ? 'আপলোড হচ্ছে...'
+                      : form.images.length
+                        ? 'আরও যোগ করুন'
+                        : 'ছবি আপলোড করুন'}
+                  </span>
+                </button>
+              )}
+            </div>
+            <div className="mt-2 flex gap-2">
               <input
                 type="text"
-                value={form.image}
-                onChange={(event) => set('image', event.target.value)}
-                placeholder="/assets/... বা ইমেজ URL"
+                value={imageUrl}
+                onChange={(event) => setImageUrl(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    addImageUrl();
+                  }
+                }}
+                placeholder="https://... অথবা /assets/... (লিংক দিয়ে যোগ করুন)"
                 className={cx(inputClass, 'min-w-0 text-xs')}
-              />
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/*"
-                onChange={uploadImage}
-                className="hidden"
+                disabled={form.images.length >= 5}
               />
               <Button
                 type="button"
                 variant="dark"
                 size="md"
                 className="shrink-0 px-3 text-xs"
-                onClick={() => fileRef.current?.click()}
-                disabled={uploading}
+                onClick={addImageUrl}
+                disabled={form.images.length >= 5 || !imageUrl.trim()}
               >
-                {uploading ? <Spinner className="w-4 h-4" /> : <Upload className="w-4 h-4" />}
-                আপলোড
+                যোগ
               </Button>
             </div>
-            {form.image && (
-              <div className="mt-2 flex items-center gap-2">
-                <img
-                  src={form.image}
-                  alt="প্রোডাক্ট প্রিভিউ"
-                  className="w-14 h-14 rounded-xl object-cover border border-neutral-200 bg-neutral-50"
-                  onError={(event) => {
-                    event.currentTarget.style.display = 'none';
-                  }}
-                />
-                <button
-                  type="button"
-                  onClick={() => set('image', '')}
-                  className="text-[11px] font-semibold text-red-500 hover:text-red-700"
-                >
-                  ছবি সরান
-                </button>
-              </div>
+            {form.images.length >= 5 && (
+              <p className="mt-1 text-[11px] text-emerald-600">
+                সর্বোচ্চ ৫টি ছবি যোগ করা হয়েছে।
+              </p>
             )}
-          </Field>
-
-          <Field label="গ্যালারি অতিরিক্ত ছবি (ঐচ্ছিক, প্রতি লাইনে একটি URL)">
-            <textarea
-              rows={2}
-              value={form.gallery}
-              onChange={(event) => set('gallery', event.target.value)}
-              placeholder="একাধিক ছবির লিংক দিন (থাম্বনেইল গ্যালারির জন্য)"
-              className={cx(textareaClass, 'text-xs')}
-            />
-          </Field>
+          </div>
 
           <Field label="সংক্ষিপ্ত বিবরণ">
             <textarea
@@ -449,7 +572,7 @@ export default function AdminProducts({ data, query, run, reload, confirmAction,
           </EmptyState>
         ) : (
           <div className="mt-3 divide-y divide-neutral-100">
-            {products.map((product) => (
+            {pager.pageItems.map((product) => (
               <div key={product.id} className="py-3 flex items-start gap-3">
                 <div className="w-14 h-14 rounded-xl overflow-hidden bg-neutral-100 border border-neutral-200 shrink-0">
                   {product.image ? (
@@ -458,6 +581,7 @@ export default function AdminProducts({ data, query, run, reload, confirmAction,
                       alt={product.name}
                       className="w-full h-full object-cover"
                       loading="lazy"
+                      decoding="async"
                       onError={(event) => {
                         event.currentTarget.style.visibility = 'hidden';
                       }}
@@ -532,6 +656,12 @@ export default function AdminProducts({ data, query, run, reload, confirmAction,
                 </div>
               </div>
             ))}
+            <Pagination
+              page={pager.page}
+              pageCount={pager.pageCount}
+              total={pager.total}
+              onChange={pager.setPage}
+            />
           </div>
         )}
       </Card>

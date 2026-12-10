@@ -1,4 +1,16 @@
+import { invalidateCaches } from './api/helpers.js';
+import { clearMediaCache } from './media.js';
+
 const clients = new Set();
+const CACHE_INVALIDATING_TYPES = new Set([
+  'products',
+  'settings',
+  'coupons',
+  'categories',
+  'banners',
+  'orders',
+  'restore',
+]);
 
 export function addSseClient(req, res) {
   res.setHeader('Content-Type', 'text/event-stream');
@@ -28,6 +40,10 @@ export function addSseClient(req, res) {
 }
 
 export function broadcast(type = 'change', payload = {}) {
+  if (CACHE_INVALIDATING_TYPES.has(type)) {
+    invalidateCaches();
+    clearMediaCache();
+  }
   const data = JSON.stringify({ type, ...payload, at: Date.now() });
   for (const client of clients) {
     try {

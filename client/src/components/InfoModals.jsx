@@ -216,7 +216,7 @@ export function TrackOrderModal() {
                 return (
                   <div key={status} className="flex items-center gap-3 text-sm">
                     <CheckCircle2
-                      className={`w-4 h-4 shrink-0 ${done ? 'text-[#12a800]' : 'text-neutral-300'}`}
+                      className={`w-4 h-4 shrink-0 ${done ? 'text-[#0f7a00]' : 'text-neutral-300'}`}
                     />
                     <span className={done ? 'font-semibold text-[#141518]' : 'text-neutral-400'}>
                       {status}
@@ -335,7 +335,7 @@ export function ComplaintModal() {
 
       {ticket ? (
         <div className="p-6 text-center space-y-3">
-          <CheckCircle2 className="w-10 h-10 text-[#12a800] mx-auto" />
+          <CheckCircle2 className="w-10 h-10 text-[#0f7a00] mx-auto" />
           <h3 className="font-display text-lg font-bold text-[#141518]">অভিযোগ গৃহীত হয়েছে</h3>
           <p className="text-xs font-mono-num text-neutral-500 break-all">#{ticket}</p>
           <p className="text-sm text-neutral-600">
@@ -465,6 +465,8 @@ export function AboutModal() {
               alt={`${settings.brandPrimary} ${settings.brandSecondary} লোগো`}
               referrerPolicy="no-referrer"
               className="w-full h-full object-cover object-center scale-[1.08]"
+              loading="lazy"
+              decoding="async"
             />
           </span>
           <div className="min-w-0">
@@ -514,7 +516,7 @@ export function AboutModal() {
 
         <div className="rounded-2xl border border-[#e6dfc9] bg-[#faf8f2] p-4 space-y-2 text-xs text-neutral-700">
           <div className="flex items-center gap-2 font-bold text-[#141518]">
-            <CheckCircle2 className="w-4 h-4 text-[#12a800]" />
+            <CheckCircle2 className="w-4 h-4 text-[#0f7a00]" />
             <span>
               হেল্পলাইন ও হোয়াটসঅ্যাপ:{' '}
               <span className="font-mono-num">{settings.aboutHelpline || '01619502669'}</span>

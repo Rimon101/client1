@@ -66,7 +66,7 @@ export default function OrderSuccess() {
         </div>
 
         <div className="p-6 overflow-y-auto text-center space-y-4">
-          <div className="w-16 h-16 rounded-full bg-[#12a800]/10 text-[#12a800] mx-auto flex items-center justify-center">
+          <div className="w-16 h-16 rounded-full bg-[#0f7a00]/10 text-[#0f7a00] mx-auto flex items-center justify-center">
             <BadgeCheck className="w-9 h-9" />
           </div>
           <div>
@@ -110,7 +110,7 @@ export default function OrderSuccess() {
                 <PackageCheck className="w-3.5 h-3.5" /> ডেলিভারি এলাকা
               </span>
               <span
-                className={`font-semibold ${order.deliveryFee === 0 ? 'text-[#12a800]' : ''}`}
+                className={`font-semibold ${order.deliveryFee === 0 ? 'text-[#0f7a00]' : ''}`}
               >
                 {order.deliveryFee === 0
                   ? 'ফ্রি হোম ডেলিভারি'

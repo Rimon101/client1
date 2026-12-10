@@ -1,6 +1,6 @@
 import express from 'express';
 import { db, getSettings, productFromRow, orderFromRow, newOrderId, now, addNotification, uid } from '../db.js';
-import { getStore, localDateKey } from './helpers.js';
+import { getStoreResponse, localDateKey } from './helpers.js';
 import { optionalUser, createRateLimiter } from '../auth.js';
 import { broadcast } from '../sse.js';
 import { sendNtfy, formatTaka } from '../notify.js';
@@ -77,7 +77,11 @@ function computeCoupon(code, subtotal) {
 }
 
 publicRouter.get('/store', (req, res) => {
-  res.json(getStore());
+  const cached = getStoreResponse();
+  res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=45');
+  res.setHeader('ETag', cached.etag);
+  if (req.fresh) return res.status(304).end();
+  res.type('application/json; charset=utf-8').send(cached.json);
 });
 
 publicRouter.get('/coupons/validate', couponLimiter, (req, res) => {

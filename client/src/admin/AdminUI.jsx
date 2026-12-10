@@ -1,6 +1,6 @@
 import React from 'react';
-import { AlertCircle, CheckCircle2, Loader2, X } from 'lucide-react';
-import { cx } from './adminUtils.js';
+import { AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, Loader2, X } from 'lucide-react';
+import { bn, cx } from './adminUtils.js';
 
 export const inputClass =
   'w-full h-11 px-3.5 rounded-xl border border-neutral-300 bg-white text-sm text-[#141518] outline-none transition-colors placeholder:text-neutral-400 focus:border-[#c98e0b] focus:ring-2 focus:ring-[#f4c41c]/20 disabled:bg-neutral-100 disabled:text-neutral-500';
@@ -190,6 +190,91 @@ export function PageLoading() {
   return (
     <div className="flex items-center justify-center py-24 text-neutral-500">
       <Spinner className="w-7 h-7" />
+    </div>
+  );
+}
+
+export function Skeleton({ className = '', dark = false }) {
+  return (
+    <div
+      className={cx(dark ? 'bg-white/5 animate-pulse' : 'skeleton', 'rounded-xl', className)}
+      aria-hidden="true"
+    />
+  );
+}
+
+export function PageSkeleton({ dark = false }) {
+  return (
+    <div className="space-y-4" aria-label="লোড হচ্ছে">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        {Array.from({ length: 4 }).map((_, index) => (
+          <Skeleton key={index} dark={dark} className="h-24" />
+        ))}
+      </div>
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+        <Skeleton dark={dark} className="xl:col-span-2 h-80" />
+        <Skeleton dark={dark} className="h-80" />
+      </div>
+      <Skeleton dark={dark} className="h-56" />
+    </div>
+  );
+}
+
+export function Pagination({ page, pageCount, total, onChange, className = '' }) {
+  if (pageCount <= 1) return null;
+  const pages = Array.from({ length: pageCount }, (_, index) => index + 1).filter(
+    (value) => value === 1 || value === pageCount || Math.abs(value - page) <= 1,
+  );
+  return (
+    <div
+      className={cx(
+        'mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-neutral-100 pt-3',
+        className,
+      )}
+    >
+      <span className="text-[11px] text-neutral-400">
+        মোট {bn(total)} · পৃষ্ঠা {bn(page)}/{bn(pageCount)}
+      </span>
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          onClick={() => onChange(Math.max(1, page - 1))}
+          disabled={page <= 1}
+          aria-label="আগের পৃষ্ঠা"
+          className="w-8 h-8 rounded-lg border border-neutral-200 text-neutral-500 hover:bg-neutral-50 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center"
+        >
+          <ChevronLeft className="w-4 h-4" />
+        </button>
+        {pages.map((value, index) => (
+          <React.Fragment key={value}>
+            {index > 0 && value - pages[index - 1] > 1 && (
+              <span className="px-0.5 text-[11px] text-neutral-400">…</span>
+            )}
+            <button
+              type="button"
+              onClick={() => onChange(value)}
+              aria-current={value === page ? 'page' : undefined}
+              className={cx(
+                'min-w-8 h-8 px-1.5 rounded-lg text-[11px] font-bold transition-colors',
+                value === page
+                  ? 'bg-[#141518] text-white'
+                  : 'border border-neutral-200 text-neutral-600 hover:bg-neutral-50',
+              )}
+            >
+              {bn(value)}
+            </button>
+          </React.Fragment>
+        ))}
+        <button
+          type="button"
+          onClick={() => onChange(Math.min(pageCount, page + 1))}
+          disabled={page >= pageCount}
+          aria-label="পরের পৃষ্ঠা"
+          className="w-8 h-8 rounded-lg border border-neutral-200 text-neutral-500 hover:bg-neutral-50 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center"
+        >
+          <ChevronRight className="w-4 h-4" />
+        </button>
+      </div>
     </div>
   );
 }

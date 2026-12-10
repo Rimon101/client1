@@ -81,7 +81,7 @@ export default function AdminSettings({ data, run, reload, confirmAction, notify
     if (!file) return;
     setUploading(true);
     try {
-      const dataUrl = await compressImage(file, 700, 0.85);
+      const dataUrl = await compressImage(file, 512, 0.85);
       set('logoUrl', dataUrl);
       notify('লোগো আপলোড হয়েছে। সেভ করতে ভুলবেন না।', 'success');
     } catch (error) {
@@ -118,7 +118,7 @@ export default function AdminSettings({ data, run, reload, confirmAction, notify
       metaPixelId: String(form.metaPixelId || '').replace(/\D/g, ''),
       dhakaDeliveryFee: Math.max(0, Number(form.dhakaDeliveryFee) || 0),
       outsideDeliveryFee: Math.max(0, Number(form.outsideDeliveryFee) || 0),
-      liveToastIntervalSec: Math.max(5, Number(form.liveToastIntervalSec) || 15),
+      liveToastIntervalSec: Math.max(5, Number(form.liveToastIntervalSec) || 5),
     };
     setSaving(true);
     const result = await run(
@@ -248,6 +248,8 @@ export default function AdminSettings({ data, run, reload, confirmAction, notify
                   src={form.logoUrl || '/assets/brand/logo.jpg'}
                   alt="লোগো প্রিভিউ"
                   className="w-10 h-10 rounded-full object-cover border-2 border-[#f4c41c] shrink-0 bg-neutral-100"
+                  loading="lazy"
+                  decoding="async"
                 />
                 <input
                   type="text"
@@ -321,7 +323,7 @@ export default function AdminSettings({ data, run, reload, confirmAction, notify
                   checked={!!form.liveToastEnabled}
                   onChange={(next) => set('liveToastEnabled', next)}
                   label={`লাইভ পারচেজ নোটিফিকেশন চালু (${bn(
-                    Number(form.liveToastIntervalSec) || 15,
+                    Number(form.liveToastIntervalSec) || 5,
                   )} সেকেন্ড পরপর)`}
                 />
                 <input
@@ -578,7 +580,7 @@ export default function AdminSettings({ data, run, reload, confirmAction, notify
               </Field>
               <p className="text-[10px] leading-relaxed text-neutral-400">
                 সেভ করলেই ইউজার প্যানেলে অটোমেটিক PageView (SPA Route), ViewContent, AddToCart,
-                InitiateCheckout, Purchase (BDT) এবং Lead ইভেন্ট ডুপ্লিকেট ছাড়াই ফায়ার হবে।
+                InitiateCheckout এবং Purchase (BDT) ইভেন্ট ফায়ার হবে।
               </p>
             </div>
           </div>

@@ -30,12 +30,14 @@ import {
   EmptyState,
   Field,
   Modal,
+  Pagination,
   SectionTitle,
   Spinner,
   StatusBadge,
   inputClass,
   selectClass,
 } from './AdminUI.jsx';
+import { usePagination } from '../lib/hooks.js';
 
 const COMPLAINT_STATUSES = ['new', 'seen', 'resolved'];
 
@@ -77,6 +79,8 @@ export default function AdminUsers({ data, query, run, reload, confirmAction }) 
       ),
     [data.complaints, query],
   );
+  const userPager = usePagination(users, 20, query);
+  const complaintPager = usePagination(complaints, 10, query);
 
   const addUser = async (event) => {
     event.preventDefault();
@@ -230,7 +234,7 @@ export default function AdminUsers({ data, query, run, reload, confirmAction }) 
             </EmptyState>
           ) : (
             <div className="mt-4 divide-y divide-neutral-100">
-              {users.map((user) => (
+              {userPager.pageItems.map((user) => (
                 <div key={user.id} className="py-3 flex flex-wrap items-start gap-3">
                   <span className="w-10 h-10 rounded-full bg-[#fdf1d2] text-[#a97606] flex items-center justify-center font-extrabold shrink-0">
                     {user.name?.trim()?.charAt(0) || 'ই'}
@@ -294,6 +298,12 @@ export default function AdminUsers({ data, query, run, reload, confirmAction }) 
                   </div>
                 </div>
               ))}
+              <Pagination
+                page={userPager.page}
+                pageCount={userPager.pageCount}
+                total={userPager.total}
+                onChange={userPager.setPage}
+              />
             </div>
           )}
         </Card>
@@ -310,7 +320,7 @@ export default function AdminUsers({ data, query, run, reload, confirmAction }) 
             </EmptyState>
           ) : (
             <div className="mt-4 space-y-2.5">
-              {complaints.map((complaint) => (
+              {complaintPager.pageItems.map((complaint) => (
                 <div
                   key={complaint.id}
                   className="rounded-2xl border border-neutral-200 p-3.5"
@@ -354,6 +364,12 @@ export default function AdminUsers({ data, query, run, reload, confirmAction }) 
                   <p className="mt-2 text-xs leading-relaxed text-neutral-600">{complaint.message}</p>
                 </div>
               ))}
+              <Pagination
+                page={complaintPager.page}
+                pageCount={complaintPager.pageCount}
+                total={complaintPager.total}
+                onChange={complaintPager.setPage}
+              />
             </div>
           )}
         </Card>

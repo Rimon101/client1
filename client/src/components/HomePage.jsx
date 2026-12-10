@@ -10,14 +10,16 @@ import {
   Zap,
 } from 'lucide-react';
 import { useApp } from '../AppContext.jsx';
+import { webpSrcSet } from '../lib/images.js';
 import { bn, discountLabel, taka } from '../lib/utils.js';
 
 function useCountdown(endAt) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
+    if (!endAt) return undefined;
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [endAt]);
   const end = endAt ? new Date(endAt).getTime() : 0;
   const diff = Math.max(0, end - now);
   const days = Math.floor(diff / 86400000);
@@ -27,8 +29,8 @@ function useCountdown(endAt) {
   return { days, hours, minutes, seconds, expired: end === 0 || diff <= 0 };
 }
 
-function CountdownBoxes({ endAt }) {
-  const { days, hours, minutes, seconds } = useCountdown(endAt);
+function CountdownDisplay({ endAt }) {
+  const { days, hours, minutes, seconds, expired } = useCountdown(endAt);
   const cells = [
     { value: days, label: 'দিন' },
     { value: String(hours).padStart(2, '0'), label: 'ঘণ্টা' },
@@ -36,22 +38,27 @@ function CountdownBoxes({ endAt }) {
     { value: String(seconds).padStart(2, '0'), label: 'সেকেন্ড' },
   ];
   return (
-    <div className="flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2">
-      {cells.map((cell, index) => (
-        <React.Fragment key={cell.label}>
-          <div className="bg-[#fffdf8] text-[#141518] rounded-[13px] min-w-[60px] sm:min-w-[66px] px-2 py-2 text-center shadow-sm">
-            <span className="font-mono-num block text-xl sm:text-[22px] font-bold leading-none">
-              {cell.value}
-            </span>
-            <small className="block text-[11px] text-neutral-500 mt-1 font-medium">{cell.label}</small>
-          </div>
-          {index < cells.length - 1 && (
-            <span className="text-xl font-bold text-[#e0ab2b] select-none" aria-hidden="true">
-              :
-            </span>
-          )}
-        </React.Fragment>
-      ))}
+    <div>
+      <div className="text-sm font-semibold text-[#e7dfc9] mb-2">
+        {expired ? 'অফার শেষ হয়েছে' : 'সময় বাকি'}
+      </div>
+      <div className="flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2">
+        {cells.map((cell, index) => (
+          <React.Fragment key={cell.label}>
+            <div className="bg-[#fffdf8] text-[#141518] rounded-[13px] min-w-[60px] sm:min-w-[66px] px-2 py-2 text-center shadow-sm">
+              <span className="font-mono-num block text-xl sm:text-[22px] font-bold leading-none">
+                {cell.value}
+              </span>
+              <small className="block text-[11px] text-neutral-500 mt-1 font-medium">{cell.label}</small>
+            </div>
+            {index < cells.length - 1 && (
+              <span className="text-xl font-bold text-[#e0ab2b] select-none" aria-hidden="true">
+                :
+              </span>
+            )}
+          </React.Fragment>
+        ))}
+      </div>
     </div>
   );
 }
@@ -68,6 +75,7 @@ function BannerCarousel({ banners }) {
 
   if (!banners.length) return null;
   const banner = banners[index % banners.length];
+  const bannerWebp = webpSrcSet(banner.src, [800, 1200, 1600]);
 
   const scrollToProducts = () => {
     document.getElementById('products')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -81,13 +89,27 @@ function BannerCarousel({ banners }) {
   return (
     <div className="relative w-full overflow-hidden bg-[#111216] border-b border-[#c98e0b]/25 select-none">
       <button type="button" className="block w-full text-left cursor-pointer" onClick={scrollToProducts} aria-label="সব পণ্য দেখতে ক্লিক করুন">
-        <img
-          key={banner.id}
-          alt={banner.alt || 'আপনজন ই-শপ ব্যানার'}
-          referrerPolicy="no-referrer"
-          className="w-full h-auto block object-cover animate-fade-in"
-          src={banner.src}
-        />
+        <picture className="block">
+          {bannerWebp && (
+            <source
+              type="image/webp"
+              srcSet={bannerWebp}
+              sizes="(min-width: 1024px) 1102px, 100vw"
+            />
+          )}
+          <img
+            key={banner.id}
+            alt={banner.alt || 'আপনজন ই-শপ ব্যানার'}
+            referrerPolicy="no-referrer"
+            width={1600}
+            height={900}
+            className="w-full aspect-[16/9] block object-cover animate-fade-in"
+            loading="eager"
+            decoding="async"
+            fetchPriority="high"
+            src={banner.src}
+          />
+        </picture>
       </button>
       {banners.length > 1 && (
         <>
@@ -114,10 +136,14 @@ function BannerCarousel({ banners }) {
                 type="button"
                 aria-label={`ব্যানার ${i + 1}`}
                 onClick={() => setIndex(i)}
-                className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                  i === index ? 'w-5 bg-[#e0ab2b]' : 'w-1.5 bg-white/50'
-                }`}
-              />
+                className="w-6 h-6 flex items-center justify-center cursor-pointer"
+              >
+                <span
+                  className={`block h-1.5 rounded-full transition-all ${
+                    i === index ? 'w-5 bg-[#e0ab2b]' : 'w-1.5 bg-white/50'
+                  }`}
+                />
+              </button>
             ))}
           </div>
         </>
@@ -126,9 +152,41 @@ function BannerCarousel({ banners }) {
   );
 }
 
+function readHeroHint() {
+  const match = document.cookie.match(/(?:^|; )aponjon_hero=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : '';
+}
+
+function FlashSaleSkeleton({ withBanner = true }) {
+  return (
+    <section
+      aria-label="ফ্ল্যাশ সেল লোড হচ্ছে"
+      className="rounded-3xl overflow-hidden mb-6 border border-[#c98e0b]/30 bg-[#111216] animate-pulse"
+    >
+      {withBanner && <div className="w-full aspect-[16/9] bg-[#1b1c20]" />}
+      <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+        <div className="flex items-center gap-4">
+          <div className="w-14 h-14 rounded-2xl bg-white/5 shrink-0" />
+          <div className="space-y-2">
+            <div className="h-7 w-40 rounded bg-white/5" />
+            <div className="h-4 w-56 rounded bg-white/5" />
+          </div>
+        </div>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-4 lg:gap-6">
+          <div className="flex items-center gap-2">
+            {Array.from({ length: 4 }).map((_, index) => (
+              <div key={index} className="h-[54px] w-[60px] rounded-[13px] bg-white/5" />
+            ))}
+          </div>
+          <div className="h-[52px] w-32 rounded-xl bg-white/5 shrink-0" />
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function FlashSale({ banners }) {
   const { settings, setCategory, setSearch, navigate } = useApp();
-  const { expired } = useCountdown(settings.flashSaleEndAt);
   const hasFlash = settings.flashSaleEnabled;
   const hasBanner = banners.length > 0;
   if (!hasFlash && !hasBanner) return null;
@@ -170,12 +228,7 @@ function FlashSale({ banners }) {
           </div>
           <div className="flex flex-col sm:flex-row sm:items-center gap-4 lg:gap-6">
             {settings.flashSaleTimerEnabled && (
-              <div>
-                <div className="text-sm font-semibold text-[#e7dfc9] mb-2">
-                  {expired ? 'অফার শেষ হয়েছে' : 'সময় বাকি'}
-                </div>
-                <CountdownBoxes endAt={expired ? null : settings.flashSaleEndAt} />
-              </div>
+              <CountdownDisplay endAt={settings.flashSaleEndAt} />
             )}
             <button
               type="button"
@@ -192,10 +245,11 @@ function FlashSale({ banners }) {
   );
 }
 
-function ProductCard({ product }) {
+const ProductCard = React.memo(function ProductCard({ product, priority = false }) {
   const { setProductModal, addToCart } = useApp();
   const badge = product.isFlashBadge ? discountLabel(product) : '';
   const soldOut = Number(product.left) <= 0;
+  const imageWebp = webpSrcSet(product.image, [400, 800]);
 
   return (
     <article className="bg-white rounded-[22px] overflow-hidden border border-[#ebe6da] shadow-[0_4px_18px_rgba(18,19,22,0.05)] hover:shadow-[0_10px_28px_rgba(18,19,22,0.09)] hover:-translate-y-0.5 transition-all duration-150 flex flex-col relative">
@@ -211,18 +265,31 @@ function ProductCard({ product }) {
         aria-label={`${product.name} দেখুন`}
         className="w-full aspect-[4/3] bg-[#faf8f4] overflow-hidden block text-left focus-visible:outline-2 focus-visible:outline-[#c98e0b]"
       >
-        <img
-          alt={product.name}
-          referrerPolicy="no-referrer"
-          className="w-full h-full object-cover hover:scale-[1.03] transition-transform duration-300"
-          loading="lazy"
-          src={product.image}
-        />
+        <picture className="block w-full h-full">
+          {imageWebp && (
+            <source
+              type="image/webp"
+              srcSet={imageWebp}
+              sizes="(min-width: 1024px) 354px, (min-width: 640px) 50vw, 50vw"
+            />
+          )}
+          <img
+            alt={product.name}
+            referrerPolicy="no-referrer"
+            width={900}
+            height={672}
+            className="w-full h-full object-cover hover:scale-[1.03] transition-transform duration-300"
+            loading={priority ? 'eager' : 'lazy'}
+            fetchPriority={priority ? 'high' : 'auto'}
+            decoding="async"
+            src={product.image}
+          />
+        </picture>
       </button>
       <div className="p-3.5 sm:p-4 flex flex-col flex-1">
         <div className="text-[11px] font-medium text-neutral-500 mb-1">
           {product.category}
-          {product.freeDelivery && <span className="text-[#12a800] font-bold"> · ফ্রি হোম ডেলিভারি</span>}
+          {product.freeDelivery && <span className="text-[#0f7a00] font-bold"> · ফ্রি হোম ডেলিভারি</span>}
         </div>
         <button
           type="button"
@@ -247,7 +314,7 @@ function ProductCard({ product }) {
         <div className="mt-2.5 flex items-baseline gap-2 font-mono-num">
           <span className="text-[17px] sm:text-lg font-bold text-[#141518]">{taka(product.price)}</span>
           {product.oldPrice > product.price && (
-            <span className="text-[13px] text-neutral-400 line-through">{taka(product.oldPrice)}</span>
+            <span className="text-[13px] text-neutral-500 line-through">{taka(product.oldPrice)}</span>
           )}
         </div>
         <div className="mt-auto pt-3 flex items-center gap-2">
@@ -271,10 +338,20 @@ function ProductCard({ product }) {
       </div>
     </article>
   );
-}
+});
 
 export default function HomePage({ shopOnly = false }) {
-  const { products, categories, search, setSearch, setCategory, category, storeLoading } = useApp();
+  const {
+    products,
+    categories,
+    search,
+    setSearch,
+    setCategory,
+    category,
+    storeLoading,
+    banners,
+    settings,
+  } = useApp();
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -289,13 +366,21 @@ export default function HomePage({ shopOnly = false }) {
     });
   }, [products, category, search]);
 
-  const catNames = ['সব পণ্য', ...categories.map((c) => c.name)];
+  const catNames = useMemo(
+    () => ['সব পণ্য', ...categories.map((c) => c.name)],
+    [categories],
+  );
   const showHero = !shopOnly;
-  const { banners } = useApp();
+  const heroHint = readHeroHint();
 
   return (
     <div className={showHero ? 'pt-4 sm:pt-6' : 'pt-4'}>
-      {showHero && <FlashSale banners={banners} />}
+      {showHero &&
+        (storeLoading && !banners.length && !settings.flashSaleEnabled ? (
+          heroHint === 'none' ? null : <FlashSaleSkeleton withBanner={heroHint !== 'text'} />
+        ) : (
+          <FlashSale banners={banners} />
+        ))}
       {!showHero && (
         <div className="mb-4 flex items-center gap-2 text-sm font-semibold text-neutral-500">
           <Sparkles className="w-4 h-4 text-[#b87e06]" />
@@ -303,6 +388,7 @@ export default function HomePage({ shopOnly = false }) {
         </div>
       )}
       <section id="products" aria-label="পণ্যের তালিকা">
+        <h2 className="sr-only">আমাদের পণ্য</h2>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
           <div className="flex items-center gap-2 overflow-x-auto pb-1 thin-scroll" data-no-swipe="true">
             {catNames.map((cat) => (
@@ -323,7 +409,7 @@ export default function HomePage({ shopOnly = false }) {
               </button>
             ))}
           </div>
-          <div className="text-xs font-medium text-neutral-500 font-mono-num shrink-0">
+          <div className="text-xs font-medium text-neutral-600 font-mono-num shrink-0">
             {search
               ? `"${search}" এর জন্য ${bn(filtered.length)} টি পণ্য পাওয়া গেছে`
               : `মোট ${bn(filtered.length)} টি পণ্য দেখানো হচ্ছে`}
@@ -331,16 +417,25 @@ export default function HomePage({ shopOnly = false }) {
         </div>
 
         {storeLoading && products.length === 0 ? (
-          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-5">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="bg-white rounded-[22px] border border-[#ebe6da] overflow-hidden animate-pulse">
-                <div className="aspect-[4/3] bg-[#f1ede4]" />
-                <div className="p-4 space-y-3">
-                  <div className="h-3 bg-[#f1ede4] rounded w-16" />
-                  <div className="h-4 bg-[#f1ede4] rounded w-3/4" />
-                  <div className="h-8 bg-[#f1ede4] rounded w-1/2" />
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-5" aria-label="পণ্য লোড হচ্ছে">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <article
+                key={i}
+                className="bg-white rounded-[22px] border border-[#ebe6da] overflow-hidden flex flex-col animate-pulse"
+                aria-hidden="true"
+              >
+                <div className="w-full aspect-[4/3] bg-[#f1ede4]" />
+                <div className="p-3.5 sm:p-4 flex flex-col flex-1">
+                  <div className="h-3 w-16 rounded bg-[#f1ede4] mb-1" />
+                  <div className="h-[42px] w-full rounded bg-[#f1ede4]" />
+                  <div className="mt-1.5 h-[26px] w-40 rounded-lg bg-[#f1ede4]" />
+                  <div className="mt-2.5 h-[26px] w-24 rounded bg-[#f1ede4]" />
+                  <div className="mt-auto pt-3 flex items-center gap-2">
+                    <div className="h-11 flex-1 rounded-[10px] bg-[#f1ede4]" />
+                    <div className="w-11 h-11 rounded-[10px] bg-[#f1ede4]" />
+                  </div>
                 </div>
-              </div>
+              </article>
             ))}
           </div>
         ) : filtered.length === 0 ? (
@@ -361,8 +456,8 @@ export default function HomePage({ shopOnly = false }) {
           </div>
         ) : (
           <div className="grid grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-5">
-            {filtered.map((product) => (
-              <ProductCard key={product.id} product={product} />
+            {filtered.map((product, index) => (
+              <ProductCard key={product.id} product={product} priority={index === 0} />
             ))}
           </div>
         )}

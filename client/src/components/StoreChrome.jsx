@@ -18,6 +18,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useApp } from '../AppContext.jsx';
+import { webpSrcSet } from '../lib/images.js';
 import { whatsappLink } from '../lib/utils.js';
 
 function FacebookIcon({ className = 'w-4 h-4' }) {
@@ -30,22 +31,31 @@ function FacebookIcon({ className = 'w-4 h-4' }) {
 
 export function Logo({ settings, size = 'md', showText = true, onClick }) {
   const dims = size === 'sm' ? 'w-9 h-9' : size === 'lg' ? 'w-14 h-14' : 'w-11 h-11 sm:w-12 sm:h-12';
+  const logoSrc = settings.logoUrl || '/assets/brand/logo.jpg';
+  const logoWebp = webpSrcSet(logoSrc, [96, 192]);
   return (
     <button
       type="button"
       onClick={onClick}
       className="flex items-center gap-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c98e0b] rounded-xl min-w-0"
-      aria-label={`${settings.brandPrimary} ${settings.brandSecondary} হোম`}
     >
       <span
         className={`${dims} rounded-full overflow-hidden border-2 border-[#d49b1a] bg-[#121316] shrink-0 shadow-xs flex items-center justify-center`}
       >
-        <img
-          alt={`${settings.brandPrimary} ${settings.brandSecondary} লোগো`}
-          referrerPolicy="no-referrer"
-          className="w-full h-full object-cover object-center scale-[1.06]"
-          src={settings.logoUrl || '/assets/brand/logo.jpg'}
-        />
+        <picture className="block w-full h-full">
+          {logoWebp && (
+            <source type="image/webp" srcSet={logoWebp} sizes="56px" />
+          )}
+          <img
+            alt={`${settings.brandPrimary} ${settings.brandSecondary} লোগো`}
+            referrerPolicy="no-referrer"
+            width={48}
+            height={48}
+            className="w-full h-full object-cover object-center scale-[1.06]"
+            decoding="async"
+            src={logoSrc}
+          />
+        </picture>
       </span>
       {showText && (
         <span className="min-w-0">
@@ -63,9 +73,13 @@ export function Logo({ settings, size = 'md', showText = true, onClick }) {
 }
 
 export function NoticeBar() {
-  const { settings } = useApp();
+  const { settings, storeLoading } = useApp();
   const [closed, setClosed] = useState(false);
-  if (closed || !settings.noticeEnabled || !settings.noticeText) return null;
+  if (closed) return null;
+  if (storeLoading && !settings.noticeText) {
+    return <div className="h-10 bg-[#121316]" aria-hidden="true" />;
+  }
+  if (!settings.noticeEnabled || !settings.noticeText) return null;
   return (
     <div
       role="region"
@@ -314,7 +328,7 @@ export function Footer() {
       >
         {settings.brandPrimary} {settings.brandSecondary}
       </button>
-      <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] sm:text-xs text-neutral-500">
+      <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] sm:text-xs text-neutral-600">
         <button type="button" onClick={() => setTrackOpen(true)} className="hover:text-[#141518] transition-colors">
           অর্ডার ট্র্যাক
         </button>
@@ -341,7 +355,7 @@ export function Footer() {
           কাস্টমার অ্যাকাউন্ট
         </button>
       </div>
-      <p className="mt-3 text-[10px] text-neutral-400">
+      <p className="mt-3 text-[10px] text-neutral-600">
         © ২০২৬ {settings.brandPrimary} {settings.brandSecondary} · সকল অধিকার সংরক্ষিত
       </p>
     </footer>
@@ -585,57 +599,95 @@ export function WhatsappButton() {
   );
 }
 
-const BUYERS = ['সাইমন', 'শিরিন', 'নুসরাত', 'রফিক', 'তানভীর', 'তাসনিম'];
+const BUYERS = [
+  'সাইমন',
+  'শিরিন',
+  'নুসরাত',
+  'রফিক',
+  'তানভীর',
+  'তাসনিম',
+  'আরিফ',
+  'সাদিয়া',
+  'মেহেদী',
+  'ফারহানা',
+  'রায়হান',
+  'জান্নাত',
+];
+const LIVE_TOAST_INITIAL_DELAY_MS = 4000;
+const LIVE_TOAST_FALLBACK_INTERVAL_SEC = 5;
+
+const randomItem = (items) => items[Math.floor(Math.random() * items.length)];
 
 export function LiveToast() {
   const { settings, products, navigate } = useApp();
   const [visible, setVisible] = useState(false);
-  const [index, setIndex] = useState(0);
-  const timer = useRef(null);
-  const interval = Math.max(5, Number(settings.liveToastIntervalSec) || 15) * 1000;
+  const [current, setCurrent] = useState(null);
+  const interval =
+    Math.max(5, Number(settings.liveToastIntervalSec) || LIVE_TOAST_FALLBACK_INTERVAL_SEC) *
+    1000;
 
   useEffect(() => {
     if (!settings.liveToastEnabled || products.length === 0) {
       setVisible(false);
+      setCurrent(null);
       return undefined;
     }
-    const initial = setTimeout(() => setVisible(true), 4000);
-    timer.current = setInterval(() => {
-      setIndex((i) => (i + 1) % products.length);
+
+    const pick = () => {
+      setCurrent((previous) => {
+        let product = randomItem(products);
+        let buyer = randomItem(BUYERS);
+
+        if (products.length > 1 && previous?.product?.id === product.id) {
+          product = randomItem(products.filter((item) => item.id !== previous.product.id));
+        }
+        if (BUYERS.length > 1 && previous?.buyer === buyer) {
+          buyer = randomItem(BUYERS.filter((name) => name !== previous.buyer));
+        }
+
+        return { product, buyer };
+      });
       setVisible(true);
-    }, interval);
+    };
+
+    const initial = setTimeout(pick, LIVE_TOAST_INITIAL_DELAY_MS);
+    const timer = setInterval(pick, interval);
     return () => {
       clearTimeout(initial);
-      clearInterval(timer.current);
+      clearInterval(timer);
     };
-  }, [settings.liveToastEnabled, interval, products.length]);
+  }, [settings.liveToastEnabled, interval, products]);
 
-  const product = products[index % Math.max(1, products.length)];
-  if (!settings.liveToastEnabled || !visible || !product) return null;
-  const buyer = BUYERS[index % BUYERS.length];
+  const product = current?.product;
+  const buyer = current?.buyer;
+  if (!settings.liveToastEnabled || !visible || !product || !buyer) return null;
 
   return (
-    <div className="fixed z-40 left-3 bottom-[84px] md:bottom-6 md:left-6 w-[270px] sm:w-[290px] bg-white rounded-2xl shadow-[0_10px_28px_rgba(0,0,0,0.12)] border border-[#e8e3d6] p-2.5 pr-8 flex items-center gap-2.5 animate-toast-in">
+    <div className="fixed z-40 left-3 bottom-[84px] md:bottom-6 md:left-6 w-[270px] sm:w-[290px] bg-[#141518] text-white rounded-2xl shadow-[0_12px_32px_rgba(0,0,0,0.35)] border border-[#c98e0b]/35 p-2.5 pr-8 flex items-center gap-2.5 animate-toast-in">
       <button
         type="button"
         onClick={() => navigate('home')}
         className="flex items-center gap-2.5 text-left min-w-0 flex-1"
-        aria-label={`${product.name} দেখুন`}
+        aria-label={`${buyer} এইমাত্র কিনেছেন ${product.name} এইমাত্র · ভেরিফাইড অর্ডার`}
       >
         <img
           src={product.image}
           alt={product.name}
-          className="w-14 h-14 rounded-xl object-cover bg-[#faf8f4] shrink-0"
+          width={56}
+          height={56}
+          className="w-14 h-14 rounded-xl object-cover bg-[#22242a] ring-1 ring-white/10 shrink-0"
           loading="lazy"
+          decoding="async"
         />
         <span className="min-w-0">
-          <span className="block text-[10px] font-bold text-[#141518]">
-            {buyer} এইমাত্র কিনেছেন
+          <span className="block text-[10px] font-bold">
+            <span className="text-[#f0be4d]">{buyer}</span>
+            <span className="text-white/85"> এইমাত্র কিনেছেন</span>
           </span>
-          <span className="block text-[11px] text-neutral-600 truncate">{product.name}</span>
+          <span className="block text-[11px] text-white/90 truncate">{product.name}</span>
           <span className="flex items-center gap-1 mt-0.5 text-[9px] text-neutral-400">
             এইমাত্র <span aria-hidden="true">·</span>
-            <span className="inline-flex items-center gap-0.5 text-[#12a800] font-bold">
+            <span className="inline-flex items-center gap-0.5 text-[#4ade80] font-bold">
               <BadgeCheck className="w-3 h-3" /> ভেরিফাইড অর্ডার
             </span>
           </span>
@@ -645,7 +697,7 @@ export function LiveToast() {
         type="button"
         aria-label="লাইভ নোটিফিকেশন বন্ধ করুন"
         onClick={() => setVisible(false)}
-        className="absolute right-1.5 top-1.5 w-6 h-6 rounded-full hover:bg-neutral-100 text-neutral-400 hover:text-neutral-700 flex items-center justify-center"
+        className="absolute right-1.5 top-1.5 w-6 h-6 rounded-full hover:bg-white/10 text-neutral-400 hover:text-white flex items-center justify-center"
       >
         <X className="w-3 h-3" />
       </button>

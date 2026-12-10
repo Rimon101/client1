@@ -22,14 +22,15 @@ import {
   statusTone,
 } from './adminUtils.js';
 import {
-  Button,
   Card,
   EmptyState,
+  Pagination,
   Pill,
   SectionTitle,
   StatusBadge,
   selectClass,
 } from './AdminUI.jsx';
+import { usePagination } from '../lib/hooks.js';
 
 const PAYMENT_STATUS_OPTIONS = ['pending', 'verified', 'cod', 'refunded'];
 
@@ -56,6 +57,7 @@ export default function AdminOrders({ data, query, run, reload, confirmAction, n
       }),
     [data.orders, filter, query],
   );
+  const pager = usePagination(orders, 15, `${query}|${filter}`);
 
   const update = async (order, payload, message) => {
     if (busyId) return;
@@ -106,7 +108,7 @@ export default function AdminOrders({ data, query, run, reload, confirmAction, n
         </EmptyState>
       ) : (
         <div className="mt-4 space-y-3">
-          {orders.map((order) => {
+          {pager.pageItems.map((order) => {
             const isExpanded = expanded === order.id;
             const items = Array.isArray(order.items) ? order.items : [];
             return (
@@ -341,6 +343,12 @@ export default function AdminOrders({ data, query, run, reload, confirmAction, n
               </article>
             );
           })}
+          <Pagination
+            page={pager.page}
+            pageCount={pager.pageCount}
+            total={pager.total}
+            onChange={pager.setPage}
+          />
         </div>
       )}
     </Card>

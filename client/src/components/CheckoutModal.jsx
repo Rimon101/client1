@@ -156,8 +156,8 @@ function GoPayModal({
               >
                 {copied ? (
                   <>
-                    <CheckCircle2 className="w-3.5 h-3.5 text-[#12a800]" />
-                    <span className="text-[#12a800]">কপি হয়েছে</span>
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#0f7a00]" />
+                    <span className="text-[#0f7a00]">কপি হয়েছে</span>
                   </>
                 ) : (
                   <>
@@ -541,7 +541,7 @@ export default function CheckoutModal() {
               <div className="flex items-center justify-between text-xs text-neutral-500 pt-2 border-t border-neutral-200">
                 <span>ডেলিভারি চার্জ</span>
                 {allFreeDelivery ? (
-                  <span className="font-bold text-[#12a800]">ফ্রি হোম ডেলিভারি (৳০)</span>
+                  <span className="font-bold text-[#0f7a00]">ফ্রি হোম ডেলিভারি (৳০)</span>
                 ) : (
                   <span className="font-mono-num font-semibold">{money(deliveryFee)}</span>
                 )}
@@ -670,7 +670,7 @@ export default function CheckoutModal() {
                   ডেলিভারি এলাকা
                 </span>
                 {allFreeDelivery ? (
-                  <div className="min-h-[44px] rounded-xl bg-[#12a800] text-white text-xs sm:text-sm font-bold px-4 flex items-center justify-center gap-2 shadow-2xs">
+                  <div className="min-h-[44px] rounded-xl bg-[#0f7a00] text-white text-xs sm:text-sm font-bold px-4 flex items-center justify-center gap-2 shadow-2xs">
                     <Home className="w-4 h-4 shrink-0" />
                     <span>ফ্রি হোম ডেলিভারি</span>
                   </div>

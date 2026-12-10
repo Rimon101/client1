@@ -30,7 +30,7 @@ const FALLBACK_SETTINGS = {
   flashSaleTitle: 'ফ্ল্যাশ সেল',
   flashSaleSubtitle: '',
   liveToastEnabled: false,
-  liveToastIntervalSec: 15,
+  liveToastIntervalSec: 5,
   enabledPayments: { cod: true, bkash: true, nagad: true, rocket: true, card: true },
   merchantWallets: { bkash: '', nagad: '', rocket: '' },
   aboutSubTagline: '',
@@ -47,6 +47,19 @@ const EMPTY_STORE = {
   banners: [],
   coupons: [],
 };
+
+function readInitialStore() {
+  try {
+    const data = window.__APONJON_STORE__;
+    if (data && typeof data === 'object') return { ...EMPTY_STORE, ...data };
+  } catch {
+    // Fall back to the normal /api/store request.
+  }
+  return EMPTY_STORE;
+}
+
+const HAS_INITIAL_STORE =
+  typeof window !== 'undefined' && Boolean(window.__APONJON_STORE__);
 
 function parseView() {
   const raw = window.location.hash.replace(/^#\/?/, '').trim();
@@ -112,8 +125,8 @@ const PAGE_LABELS = {
 };
 
 export function AppProvider({ children }) {
-  const [store, setStore] = useState(EMPTY_STORE);
-  const [storeLoading, setStoreLoading] = useState(true);
+  const [store, setStore] = useState(readInitialStore);
+  const [storeLoading, setStoreLoading] = useState(!HAS_INITIAL_STORE);
   const [storeError, setStoreError] = useState(null);
   const [user, setUser] = useState(null);
   const [cart, setCart] = useState(readCart);
@@ -137,10 +150,10 @@ export function AppProvider({ children }) {
   const viewRef = useRef(view);
   viewRef.current = view;
 
-  const refreshStore = useCallback(async ({ silent = false } = {}) => {
+  const refreshStore = useCallback(async ({ silent = false, fresh = false } = {}) => {
     if (!silent) setStoreLoading(true);
     try {
-      const data = await getStore();
+      const data = await getStore({ fresh });
       setStore({ ...EMPTY_STORE, ...data });
       setStoreError(null);
       return data;
@@ -153,7 +166,10 @@ export function AppProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    refreshStore();
+    // The server embeds a fresh public store snapshot into the first HTML
+    // response. Reusing it avoids a second full render before the page settles;
+    // SSE and later refreshes still keep it current.
+    if (!HAS_INITIAL_STORE) refreshStore();
     getMe().then((data) => setUser(data?.user || null));
   }, [refreshStore]);
 
@@ -218,12 +234,15 @@ export function AppProvider({ children }) {
       }
       if (!payload?.type) return;
       if (payload.type === 'restore') {
-        refreshStore({ silent: true });
+        refreshStore({ silent: true, fresh: true });
         return;
       }
       if (['products', 'settings', 'coupons', 'categories', 'banners', 'orders'].includes(payload.type)) {
         clearTimeout(refreshTimer.current);
-        refreshTimer.current = setTimeout(() => refreshStore({ silent: true }), 350);
+        refreshTimer.current = setTimeout(
+          () => refreshStore({ silent: true, fresh: true }),
+          350,
+        );
       }
     };
     source.onerror = () => {};
@@ -329,7 +348,10 @@ export function AppProvider({ children }) {
     [cartItems],
   );
 
-  const allFreeDelivery = cartItems.length > 0 && cartItems.every((i) => i.product.freeDelivery);
+  const allFreeDelivery = useMemo(
+    () => cartItems.length > 0 && cartItems.every((item) => item.product.freeDelivery),
+    [cartItems],
+  );
 
   const checkoutItems = useMemo(() => {
     if (!directItem) return cartItems;
@@ -417,63 +439,106 @@ export function AppProvider({ children }) {
     });
   }, []);
 
-  const value = {
-    store,
-    settings: store.settings,
-    products: store.products,
-    categories: store.categories,
-    banners: store.banners,
-    coupons: store.coupons,
-    storeLoading,
-    storeError,
-    refreshStore,
-    user,
-    setUser,
-    cart,
-    cartItems,
-    cartCount,
-    subtotal,
-    allFreeDelivery,
-    addToCart,
-    updateCartQuantity,
-    updateCartColor,
-    removeFromCart,
-    clearCart,
-    profile,
-    saveProfile,
-    view,
-    navigate,
-    category,
-    setCategory,
-    search,
-    setSearch,
-    productModal,
-    setProductModal,
-    trackOpen,
-    setTrackOpen,
-    complaintOpen,
-    setComplaintOpen,
-    aboutOpen,
-    setAboutOpen,
-    menuOpen,
-    setMenuOpen,
-    checkoutOpen,
-    setCheckoutOpen,
-    openCheckout,
-    closeCheckout,
-    checkoutItems,
-    directItem,
-    buyNow,
-    successOrder,
-    setSuccessOrder,
-    completeOrder,
-    myOrders,
-    trackId,
-    setTrackId,
-    openTrack,
-    toast,
-    showToast,
-  };
+  const value = useMemo(
+    () => ({
+      store,
+      settings: store.settings,
+      products: store.products,
+      categories: store.categories,
+      banners: store.banners,
+      coupons: store.coupons,
+      storeLoading,
+      storeError,
+      refreshStore,
+      user,
+      setUser,
+      cart,
+      cartItems,
+      cartCount,
+      subtotal,
+      allFreeDelivery,
+      addToCart,
+      updateCartQuantity,
+      updateCartColor,
+      removeFromCart,
+      clearCart,
+      profile,
+      saveProfile,
+      view,
+      navigate,
+      category,
+      setCategory,
+      search,
+      setSearch,
+      productModal,
+      setProductModal,
+      trackOpen,
+      setTrackOpen,
+      complaintOpen,
+      setComplaintOpen,
+      aboutOpen,
+      setAboutOpen,
+      menuOpen,
+      setMenuOpen,
+      checkoutOpen,
+      setCheckoutOpen,
+      openCheckout,
+      closeCheckout,
+      checkoutItems,
+      directItem,
+      buyNow,
+      successOrder,
+      setSuccessOrder,
+      completeOrder,
+      myOrders,
+      trackId,
+      setTrackId,
+      openTrack,
+      toast,
+      showToast,
+    }),
+    [
+      store,
+      storeLoading,
+      storeError,
+      refreshStore,
+      user,
+      cart,
+      cartItems,
+      cartCount,
+      subtotal,
+      allFreeDelivery,
+      addToCart,
+      updateCartQuantity,
+      updateCartColor,
+      removeFromCart,
+      clearCart,
+      profile,
+      saveProfile,
+      view,
+      navigate,
+      category,
+      search,
+      productModal,
+      trackOpen,
+      complaintOpen,
+      aboutOpen,
+      menuOpen,
+      checkoutOpen,
+      openCheckout,
+      closeCheckout,
+      checkoutItems,
+      directItem,
+      buyNow,
+      successOrder,
+      completeOrder,
+      myOrders,
+      trackId,
+      openTrack,
+      toast,
+      showToast,
+    ],
+  );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

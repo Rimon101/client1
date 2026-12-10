@@ -1,0 +1,43 @@
+# Change `app` if this name is already taken or you prefer another name.
+# The same name must be used when running `flyctl apps create`.
+app = "aponjon-eshop"
+primary_region = "sin"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  NODE_ENV = "production"
+  PORT = "3000"
+  DATA_DIR = "/data"
+  COOKIE_SECURE = "1"
+  TRUST_PROXY = "1"
+  SHOP_TIMEZONE = "Asia/Dhaka"
+
+[mounts]
+  source = "aponjon_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  # Keep the single SQLite writer running; never stop it for idle traffic.
+  auto_stop_machines = false
+  auto_start_machines = true
+  min_machines_running = 1
+
+[[vm]]
+  size = "shared-cpu-2x"
+  memory = "512mb"
+
+# Restart the app process even after a clean exit so the store stays online.
+[[restart]]
+  policy = "always"
+  processes = ["app"]
+
+[[http_service.checks]]
+  interval = "30s"
+  timeout = "5s"
+  grace_period = "15s"
+  method = "GET"
+  path = "/api/health"

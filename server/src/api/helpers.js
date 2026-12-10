@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import {
   db,
   getSettings,
@@ -13,6 +14,15 @@ import {
   now,
 } from '../db.js';
 import { ORDER_STATUSES } from '../defaults.js';
+
+const DASHBOARD_CACHE_MS = 5000;
+let storeCache = null;
+const dashboardCache = new Map();
+
+export function invalidateCaches() {
+  storeCache = null;
+  dashboardCache.clear();
+}
 
 export const TIMEZONE = process.env.SHOP_TIMEZONE || 'Asia/Dhaka';
 
@@ -69,11 +79,43 @@ export function getPublicSettings() {
   };
 }
 
+function publicImageUrl(product, slot, index, src) {
+  if (typeof src !== 'string' || !src.startsWith('data:image/')) return src;
+  const version = encodeURIComponent(product.updatedAt || product.createdAt || '1');
+  const id = encodeURIComponent(product.id);
+  const suffix = index === undefined ? '' : `/${index}`;
+  return `/media/products/${id}/${slot}${suffix}.webp?v=${version}`;
+}
+
+function publicProduct(product) {
+  return {
+    ...product,
+    image: publicImageUrl(product, 'main', undefined, product.image),
+    galleryImages: (product.galleryImages || []).map((src, index) =>
+      publicImageUrl(product, 'gallery', index, src),
+    ),
+  };
+}
+
+function publicBanner(banner) {
+  if (typeof banner.src !== 'string' || !banner.src.startsWith('data:image/')) return banner;
+  // Banners have no updated_at column, so the content hash doubles as the
+  // immutable cache key. A changed image produces a new URL automatically.
+  const version = crypto.createHash('sha1').update(banner.src).digest('base64url').slice(0, 16);
+  return {
+    ...banner,
+    src: `/media/banners/${encodeURIComponent(banner.id)}/main.webp?v=${version}`,
+  };
+}
+
 export function getStore() {
+  if (storeCache) return storeCache.data;
+
   const products = db
     .prepare('SELECT * FROM products WHERE active = 1 ORDER BY rowid ASC')
     .all()
-    .map(productFromRow);
+    .map(productFromRow)
+    .map(publicProduct);
   const categories = db
     .prepare('SELECT * FROM categories ORDER BY sort ASC, rowid ASC')
     .all()
@@ -81,16 +123,37 @@ export function getStore() {
   const banners = db
     .prepare('SELECT * FROM banners WHERE active = 1 ORDER BY sort ASC, rowid ASC')
     .all()
-    .map(bannerFromRow);
+    .map(bannerFromRow)
+    .map(publicBanner);
   const coupons = db
     .prepare('SELECT * FROM coupons WHERE active = 1 ORDER BY rowid ASC')
     .all()
     .map(couponFromRow);
 
-  return { settings: getPublicSettings(), products, categories, banners, coupons };
+  storeCache = {
+    data: { settings: getPublicSettings(), products, categories, banners, coupons },
+    json: null,
+    etag: null,
+  };
+  return storeCache.data;
+}
+
+export function getStoreResponse() {
+  const data = getStore();
+  if (!storeCache.json) {
+    storeCache.json = JSON.stringify(data);
+    storeCache.etag = `"${crypto
+      .createHash('sha1')
+      .update(storeCache.json)
+      .digest('base64url')}"`;
+  }
+  return storeCache;
 }
 
 export function dashboardData(period = '7d') {
+  const cached = dashboardCache.get(period);
+  if (cached && Date.now() - cached.at < DASHBOARD_CACHE_MS) return cached.value;
+
   const settings = getSettings();
   const orders = db
     .prepare('SELECT * FROM orders ORDER BY created_at DESC')
@@ -142,7 +205,7 @@ export function dashboardData(period = '7d') {
     paymentMethods[order.paymentMethod] = (paymentMethods[order.paymentMethod] || 0) + 1;
   }
 
-  return {
+  const result = {
     stats: {
       totalOrders: orders.length,
       totalUsers: usersCount,
@@ -167,6 +230,8 @@ export function dashboardData(period = '7d') {
       flashSaleEndAt: settings.flashSaleEndAt,
     },
   };
+  dashboardCache.set(period, { at: Date.now(), value: result });
+  return result;
 }
 
 export function getAdminData() {

@@ -46,6 +46,19 @@ const clean = (value, max = 400) =>
     .trim()
     .slice(0, max);
 
+const MAX_IMAGE_CHARS = 4_000_000;
+const cleanImage = (value) => {
+  const src = String(value ?? '')
+    .replace(/\u0000/g, '')
+    .trim();
+  if (src.length > MAX_IMAGE_CHARS) {
+    const error = new Error('ছবিটি অনেক বড়। ছোট করে আবার আপলোড করুন।');
+    error.status = 400;
+    throw error;
+  }
+  return src;
+};
+
 const bnDigits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
 const bn = (value) => String(value).replace(/\d/g, (d) => bnDigits[Number(d)]);
 
@@ -115,7 +128,10 @@ function sanitizeSettings(input) {
     'metaPixelId',
   ];
   for (const key of strKeys) {
-    if (input[key] !== undefined) next[key] = clean(input[key], key === 'noticeText' ? 900 : 2000);
+    if (input[key] !== undefined) {
+      next[key] =
+        key === 'logoUrl' ? cleanImage(input[key]) : clean(input[key], key === 'noticeText' ? 900 : 2000);
+    }
   }
   const numKeys = [
     'dhakaDeliveryFee',
@@ -234,12 +250,20 @@ function productPayload(input, existing = {}) {
     ? (input.colors ?? existing.colors).filter((c) => COLOR_IDS.includes(c))
     : COLOR_IDS;
   const galleryImages = Array.isArray(input.galleryImages ?? existing.galleryImages)
-    ? (input.galleryImages ?? existing.galleryImages).map((s) => clean(s, 2_000_000)).filter(Boolean)
+    ? (input.galleryImages ?? existing.galleryImages).map((s) => cleanImage(s)).filter(Boolean)
     : [];
   const specs = Array.isArray(input.specs ?? existing.specs)
     ? (input.specs ?? existing.specs).map((s) => clean(s, 500)).filter(Boolean)
     : [];
-  const image = clean(input.image ?? existing.image, 2_000_000);
+  const image = cleanImage(input.image ?? existing.image);
+  const allImages = [...new Set([image, ...galleryImages].filter(Boolean))];
+  const hasExplicitImages = input.image !== undefined || input.galleryImages !== undefined;
+  if (hasExplicitImages && allImages.length > 5) {
+    const error = new Error('সর্বোচ্চ ৫টি ছবি যোগ করা যাবে।');
+    error.status = 400;
+    throw error;
+  }
+  const images = allImages.slice(0, 5);
   return {
     name,
     category,
@@ -248,8 +272,8 @@ function productPayload(input, existing = {}) {
     discountLabel,
     isFlashBadge: !!(input.isFlashBadge ?? existing.isFlashBadge),
     freeDelivery: !!(input.freeDelivery ?? existing.freeDelivery),
-    image,
-    galleryImages,
+    image: images[0] || '',
+    galleryImages: images.slice(1),
     colors: colors.length ? colors : ['White'],
     sold: Math.max(0, Number(input.sold ?? existing.sold) || 0),
     left: Math.max(0, Number(input.left ?? existing.left) || 0),
@@ -406,7 +430,7 @@ adminRouter.delete('/categories/:id', (req, res) => {
 
 adminRouter.post('/banners', (req, res) => {
   const body = req.body || {};
-  const src = clean(body.src, 2_000_000);
+  const src = cleanImage(body.src);
   if (!src) return res.status(400).json({ error: 'ব্যানার ছবি আপলোড করুন বা URL দিন।' });
   const sort = (db.prepare('SELECT MAX(sort) AS m FROM banners').get().m || 0) + 1;
   const id = uid('bnr');
@@ -441,7 +465,7 @@ adminRouter.put('/banners/reorder', (req, res) => {
 adminRouter.put('/banners/:id', (req, res) => {
   const row = db.prepare('SELECT * FROM banners WHERE id = ?').get(req.params.id);
   if (!row) return res.status(404).json({ error: 'ব্যানার পাওয়া যায়নি।' });
-  const src = req.body?.src !== undefined ? clean(req.body.src, 2_000_000) : row.src;
+  const src = req.body?.src !== undefined ? cleanImage(req.body.src) : row.src;
   if (!src) return res.status(400).json({ error: 'ব্যানার ছবি দিন।' });
   db.prepare('UPDATE banners SET src = ?, alt = ?, active = ? WHERE id = ?').run(
     src,

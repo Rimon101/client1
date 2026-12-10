@@ -22,8 +22,15 @@ fs.mkdirSync(DATA_DIR, { recursive: true });
 export const DB_PATH = path.join(DATA_DIR, 'aponjon.db');
 
 export const db = new DatabaseSync(DB_PATH);
+// One embedded connection is intentional. node:sqlite is synchronous and SQLite
+// permits one writer; a connection pool would add contention without improving
+// throughput. WAL lets readers continue while a short write transaction runs.
 db.exec('PRAGMA journal_mode = WAL;');
+db.exec('PRAGMA synchronous = NORMAL;');
+db.exec('PRAGMA busy_timeout = 5000;');
 db.exec('PRAGMA foreign_keys = ON;');
+db.exec('PRAGMA cache_size = -16000;');
+db.exec('PRAGMA temp_store = MEMORY;');
 
 const now = () => new Date().toISOString();
 
@@ -151,8 +158,21 @@ CREATE TABLE IF NOT EXISTS notifications (
 );
 
 CREATE INDEX IF NOT EXISTS idx_orders_created ON orders(created_at);
+CREATE INDEX IF NOT EXISTS idx_orders_user_created ON orders(user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_orders_status_created ON orders(status, created_at);
+CREATE INDEX IF NOT EXISTS idx_orders_phone ON orders(phone);
 CREATE INDEX IF NOT EXISTS idx_visitors_created ON visitors(created_at);
+CREATE INDEX IF NOT EXISTS idx_visitors_date_device ON visitors(date_key, device);
 CREATE INDEX IF NOT EXISTS idx_notifications_created ON notifications(created_at);
+CREATE INDEX IF NOT EXISTS idx_notifications_read_created ON notifications(read, created_at);
+CREATE INDEX IF NOT EXISTS idx_products_active ON products(active);
+CREATE INDEX IF NOT EXISTS idx_products_category_active ON products(category, active);
+CREATE INDEX IF NOT EXISTS idx_categories_sort ON categories(sort);
+CREATE INDEX IF NOT EXISTS idx_banners_active_sort ON banners(active, sort);
+CREATE INDEX IF NOT EXISTS idx_coupons_active_code ON coupons(active, code);
+CREATE INDEX IF NOT EXISTS idx_users_created ON users(created_at);
+CREATE INDEX IF NOT EXISTS idx_complaints_created ON complaints(created_at);
+CREATE INDEX IF NOT EXISTS idx_complaints_status ON complaints(status);
 `);
 
 export function hashPin(pin, salt = crypto.randomBytes(16).toString('hex')) {
@@ -286,6 +306,7 @@ function seed() {
 }
 
 seed();
+db.exec('PRAGMA optimize;');
 
 // ---------- Model mappers ----------
 
