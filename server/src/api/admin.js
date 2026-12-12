@@ -33,6 +33,7 @@ import {
   exportBackup,
   restoreBackup,
   adminProduct,
+  adminBanner,
 } from './helpers.js';
 import { broadcast } from '../sse.js';
 import { sendNtfy, formatTaka } from '../notify.js';
@@ -463,7 +464,9 @@ adminRouter.post('/banners', (req, res) => {
     sort,
   );
   broadcast('banners');
-  res.status(201).json({ banner: bannerFromRow(db.prepare('SELECT * FROM banners WHERE id = ?').get(id)) });
+  res.status(201).json({
+    banner: adminBanner(bannerFromRow(db.prepare('SELECT * FROM banners WHERE id = ?').get(id))),
+  });
 });
 
 adminRouter.put('/banners/reorder', (req, res) => {
@@ -486,7 +489,10 @@ adminRouter.put('/banners/reorder', (req, res) => {
 adminRouter.put('/banners/:id', (req, res) => {
   const row = db.prepare('SELECT * FROM banners WHERE id = ?').get(req.params.id);
   if (!row) return res.status(404).json({ error: 'ব্যানার পাওয়া যায়নি।' });
-  const src = req.body?.src !== undefined ? cleanImage(req.body.src) : row.src;
+  let nextSrc = req.body?.src !== undefined ? String(req.body.src) : row.src;
+  const mediaPrefix = `/media/banners/${encodeURIComponent(row.id)}/`;
+  if (nextSrc.split('?')[0].startsWith(mediaPrefix)) nextSrc = row.src;
+  const src = cleanImage(nextSrc);
   if (!src) return res.status(400).json({ error: 'ব্যানার ছবি দিন।' });
   db.prepare('UPDATE banners SET src = ?, alt = ?, active = ? WHERE id = ?').run(
     src,
@@ -495,7 +501,11 @@ adminRouter.put('/banners/:id', (req, res) => {
     row.id,
   );
   broadcast('banners');
-  res.json({ banner: bannerFromRow(db.prepare('SELECT * FROM banners WHERE id = ?').get(row.id)) });
+  res.json({
+    banner: adminBanner(
+      bannerFromRow(db.prepare('SELECT * FROM banners WHERE id = ?').get(row.id)),
+    ),
+  });
 });
 
 adminRouter.delete('/banners/:id', (req, res) => {

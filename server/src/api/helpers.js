@@ -117,6 +117,10 @@ function publicBanner(banner) {
   };
 }
 
+export function adminBanner(banner) {
+  return publicBanner(banner);
+}
+
 export function getStore() {
   if (storeCache) return storeCache.data;
 
@@ -256,7 +260,8 @@ export function getAdminData() {
   const banners = db
     .prepare('SELECT * FROM banners ORDER BY sort ASC, rowid ASC')
     .all()
-    .map(bannerFromRow);
+    .map(bannerFromRow)
+    .map(adminBanner);
   const coupons = db
     .prepare('SELECT * FROM coupons ORDER BY rowid ASC')
     .all()
