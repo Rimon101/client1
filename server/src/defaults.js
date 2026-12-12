@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 export const COLOR_OPTIONS = [
   { id: 'White', label: 'White (সাদা)', hex: '#ffffff' },
   { id: 'Navy Blue', label: 'Navy Blue (নেভি ব্লু)', hex: '#1e3a8a' },
+  { id: 'Blue', label: 'Blue (নীল)', hex: '#2563eb' },
   { id: 'Black', label: 'Black (কালো)', hex: '#141518' },
   { id: 'Gold', label: 'Gold (সোনালি)', hex: '#d49b1a' },
   { id: 'Red', label: 'Red (লাল)', hex: '#dc2626' },
