@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import sharp from 'sharp';
 import { db } from './db.js';
 
 // Uploaded images live in SQLite as data URLs so the volume stays the single
@@ -16,6 +17,11 @@ const MEDIA_TYPES = new Set([
 const mediaCache = new Map();
 const MEDIA_CACHE_LIMIT = 64;
 const DATA_URL = /^data:([^;,]+)(;base64)?,([\s\S]*)$/;
+const MAX_MEDIA_WIDTH = 1600;
+const WEBP_QUALITY = 80;
+// Bumping this changes both the ETag and the public media URL so browsers do
+// not keep an old, full-size PNG cached as immutable.
+export const MEDIA_TRANSFORM = 'webp-1600-q80-v1';
 
 const getProduct = db.prepare(
   'SELECT id, image, gallery_images, updated_at FROM products WHERE id = ?',
@@ -42,6 +48,27 @@ function decodeDataUrl(value) {
   return { mime, buffer };
 }
 
+async function toWebp(decoded) {
+  if (decoded.mime === 'image/webp' && decoded.buffer.length <= 400 * 1024) {
+    return decoded;
+  }
+  try {
+    const buffer = await sharp(decoded.buffer, { animated: decoded.mime === 'image/gif' })
+      .rotate()
+      .resize({
+        width: MAX_MEDIA_WIDTH,
+        withoutEnlargement: true,
+        fit: 'inside',
+      })
+      .webp({ quality: WEBP_QUALITY, effort: 4 })
+      .toBuffer();
+    return { mime: 'image/webp', buffer };
+  } catch (error) {
+    console.error(`media transform failed: ${error.message}`);
+    return decoded;
+  }
+}
+
 function sendMedia(res, cached, immutable) {
   res.setHeader('Content-Type', cached.mime);
   res.setHeader('Content-Length', String(cached.buffer.length));
@@ -53,7 +80,7 @@ function sendMedia(res, cached, immutable) {
   res.end(cached.buffer);
 }
 
-function serveMedia(req, res, { key, src, version }) {
+async function serveMedia(req, res, { key, src, version }) {
   const cacheKey = `${key}:${version}`;
   const cached = mediaCache.get(cacheKey);
   if (cached) {
@@ -64,12 +91,14 @@ function serveMedia(req, res, { key, src, version }) {
   const decoded = decodeDataUrl(src);
   if (!decoded) return res.status(404).end();
 
+  const transformed = await toWebp(decoded);
   const item = {
-    ...decoded,
+    ...transformed,
     etag: `"${crypto
       .createHash('sha1')
-      .update(decoded.mime)
-      .update(decoded.buffer)
+      .update(MEDIA_TRANSFORM)
+      .update(transformed.mime)
+      .update(transformed.buffer)
       .update(String(version))
       .digest('base64url')}"`,
   };

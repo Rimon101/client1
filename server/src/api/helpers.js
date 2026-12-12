@@ -15,6 +15,7 @@ import {
   now,
 } from '../db.js';
 import { ORDER_STATUSES } from '../defaults.js';
+import { MEDIA_TRANSFORM } from '../media.js';
 
 const DASHBOARD_CACHE_MS = 5000;
 let storeCache = null;
@@ -85,7 +86,7 @@ function publicImageUrl(product, slot, index, src) {
   const version = encodeURIComponent(product.updatedAt || product.createdAt || '1');
   const id = encodeURIComponent(product.id);
   const suffix = index === undefined ? '' : `/${index}`;
-  return `/media/products/${id}/${slot}${suffix}.webp?v=${version}`;
+  return `/media/products/${id}/${slot}${suffix}.webp?v=${version}&t=${MEDIA_TRANSFORM}`;
 }
 
 function publicProduct(product) {
@@ -113,7 +114,7 @@ function publicBanner(banner) {
   const version = crypto.createHash('sha1').update(banner.src).digest('base64url').slice(0, 16);
   return {
     ...banner,
-    src: `/media/banners/${encodeURIComponent(banner.id)}/main.webp?v=${version}`,
+    src: `/media/banners/${encodeURIComponent(banner.id)}/main.webp?v=${version}&t=${MEDIA_TRANSFORM}`,
   };
 }
 
