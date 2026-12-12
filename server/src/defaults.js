@@ -8,6 +8,15 @@ export const COLOR_OPTIONS = [
   { id: 'Red', label: 'Red (লাল)', hex: '#dc2626' },
   { id: 'Pink', label: 'Pink (পিংক)', hex: '#ec4899' },
   { id: 'Green', label: 'Green (সবুজ)', hex: '#16a34a' },
+  { id: 'Yellow', label: 'Yellow (হলুদ)', hex: '#eab308' },
+  { id: 'Purple', label: 'Purple (পার্পল)', hex: '#7c3aed' },
+  {
+    id: 'Multicolor',
+    label: 'Multicolor (মাল্টিকালার)',
+    hex: '#a855f7',
+    swatch:
+      'conic-gradient(from 90deg, #ef4444, #f59e0b, #22c55e, #06b6d4, #3b82f6, #a855f7, #ec4899, #ef4444)',
+  },
   { id: 'Sky Blue', label: 'Sky Blue (আকাশি)', hex: '#0ea5e9' },
 ];
 

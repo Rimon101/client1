@@ -98,6 +98,14 @@ function publicProduct(product) {
   };
 }
 
+// Admin screens need the same lightweight image references as the storefront.
+// Returning raw base64 here made /api/admin/data tens of megabytes and was the
+// main reason the panel felt slow. The original data URL stays in SQLite; the
+// product save handler resolves these references back before writing.
+export function adminProduct(product) {
+  return publicProduct(product);
+}
+
 function publicBanner(banner) {
   if (typeof banner.src !== 'string' || !banner.src.startsWith('data:image/')) return banner;
   // Banners have no updated_at column, so the content hash doubles as the
@@ -239,7 +247,8 @@ export function getAdminData() {
   const products = db
     .prepare('SELECT * FROM products ORDER BY rowid ASC')
     .all()
-    .map(productFromRow);
+    .map(productFromRow)
+    .map(adminProduct);
   const categories = db
     .prepare('SELECT * FROM categories ORDER BY sort ASC, rowid ASC')
     .all()

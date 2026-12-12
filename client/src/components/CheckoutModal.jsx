@@ -528,7 +528,7 @@ export default function CheckoutModal() {
                         >
                           <span
                             className="w-2.5 h-2.5 rounded-full border border-neutral-300"
-                            style={{ backgroundColor: color.hex }}
+                            style={{ background: color.swatch || color.hex }}
                           />
                           <span>{color.id}</span>
                         </button>

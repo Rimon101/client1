@@ -349,7 +349,7 @@ export default function AdminProducts({ data, query, run, reload, confirmAction,
                   >
                     <span
                       className="w-3 h-3 rounded-full border border-neutral-300 shrink-0"
-                      style={{ backgroundColor: color.hex }}
+                      style={{ background: color.swatch || color.hex }}
                     />
                     {color.id}
                   </button>

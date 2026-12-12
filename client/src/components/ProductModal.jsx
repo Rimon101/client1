@@ -240,7 +240,7 @@ export default function ProductModal() {
                     >
                       <span
                         className="w-3.5 h-3.5 rounded-full border border-neutral-300 shrink-0"
-                        style={{ backgroundColor: item.hex }}
+                        style={{ background: item.swatch || item.hex }}
                       />
                       <span>{item.label}</span>
                     </button>

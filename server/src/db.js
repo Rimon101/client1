@@ -228,6 +228,43 @@ export function saveSettings(settings) {
   return next;
 }
 
+// Historical order snapshots stored full base64 product photos. Response
+// mapping already replaces them with media references, but every admin load
+// still had to parse ~46 MB of JSON. Shrink those rows once at startup so the
+// panel stays light without touching the image source stored on the product.
+function migrateLegacyOrderSnapshots() {
+  const rows = db
+    .prepare("SELECT id, items FROM orders WHERE items LIKE '%data:image/%'")
+    .all();
+  if (!rows.length) return;
+
+  const update = db.prepare('UPDATE orders SET items = ? WHERE id = ?');
+  let changed = 0;
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    for (const row of rows) {
+      let items;
+      try {
+        items = JSON.parse(row.items);
+      } catch {
+        continue;
+      }
+      if (!Array.isArray(items)) continue;
+      update.run(JSON.stringify(compactOrderItems(items)), row.id);
+      changed += 1;
+    }
+    db.exec('COMMIT');
+  } catch (error) {
+    try {
+      db.exec('ROLLBACK');
+    } catch {
+      /* already rolled back */
+    }
+    throw error;
+  }
+  if (changed) console.log(`Compacted image payloads in ${changed} legacy order(s).`);
+}
+
 function seed() {
   const productCount = db.prepare('SELECT COUNT(*) AS c FROM products').get().c;
   const stamp = now();
@@ -306,6 +343,7 @@ function seed() {
 }
 
 seed();
+migrateLegacyOrderSnapshots();
 db.exec('PRAGMA optimize;');
 
 // ---------- Model mappers ----------

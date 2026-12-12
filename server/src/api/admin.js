@@ -27,7 +27,13 @@ import {
   requireAdmin,
   createRateLimiter,
 } from '../auth.js';
-import { getAdminData, dashboardData, exportBackup, restoreBackup } from './helpers.js';
+import {
+  getAdminData,
+  dashboardData,
+  exportBackup,
+  restoreBackup,
+  adminProduct,
+} from './helpers.js';
 import { broadcast } from '../sse.js';
 import { sendNtfy, formatTaka } from '../notify.js';
 import { createDefaultSettings, ORDER_STATUSES, COLOR_IDS } from '../defaults.js';
@@ -249,13 +255,26 @@ function productPayload(input, existing = {}) {
   const colors = Array.isArray(input.colors ?? existing.colors)
     ? (input.colors ?? existing.colors).filter((c) => COLOR_IDS.includes(c))
     : COLOR_IDS;
+  const resolveExistingImage = (value) => {
+    if (!existing?.id || typeof value !== 'string') return value;
+    const path = value.split('?')[0];
+    const prefix = `/media/products/${encodeURIComponent(existing.id)}/`;
+    if (!path.startsWith(prefix)) return value;
+    const rest = path.slice(prefix.length);
+    if (rest === 'main.webp') return existing.image;
+    const match = /^gallery\/(\d+)\.webp$/.exec(rest);
+    if (!match) return value;
+    return existing.galleryImages?.[Number(match[1])] ?? value;
+  };
   const galleryImages = Array.isArray(input.galleryImages ?? existing.galleryImages)
-    ? (input.galleryImages ?? existing.galleryImages).map((s) => cleanImage(s)).filter(Boolean)
+    ? (input.galleryImages ?? existing.galleryImages)
+        .map((s) => cleanImage(resolveExistingImage(s)))
+        .filter(Boolean)
     : [];
   const specs = Array.isArray(input.specs ?? existing.specs)
     ? (input.specs ?? existing.specs).map((s) => clean(s, 500)).filter(Boolean)
     : [];
-  const image = cleanImage(input.image ?? existing.image);
+  const image = cleanImage(resolveExistingImage(input.image ?? existing.image));
   const allImages = [...new Set([image, ...galleryImages].filter(Boolean))];
   const hasExplicitImages = input.image !== undefined || input.galleryImages !== undefined;
   if (hasExplicitImages && allImages.length > 5) {
@@ -319,7 +338,9 @@ adminRouter.post('/products', (req, res) => {
     );
     broadcast('products');
     res.status(201).json({
-      product: productFromRow(db.prepare('SELECT * FROM products WHERE id = ?').get(id)),
+      product: adminProduct(
+        productFromRow(db.prepare('SELECT * FROM products WHERE id = ?').get(id)),
+      ),
     });
   } catch (error) {
     res.status(400).json({ error: error.message });
@@ -358,8 +379,8 @@ adminRouter.put('/products/:id', (req, res) => {
     );
     broadcast('products');
     res.json({
-      product: productFromRow(
-        db.prepare('SELECT * FROM products WHERE id = ?').get(req.params.id),
+      product: adminProduct(
+        productFromRow(db.prepare('SELECT * FROM products WHERE id = ?').get(req.params.id)),
       ),
     });
   } catch (error) {

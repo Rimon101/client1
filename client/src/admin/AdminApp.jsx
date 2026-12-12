@@ -203,6 +203,23 @@ export default function AdminApp() {
     };
   }, [phase, loadData]);
 
+  // SSE normally keeps the panel in step with the storefront, but mobile
+  // browsers can silently drop the stream after sleeping. A light periodic
+  // refresh keeps stock, orders and settings current even when the badge is
+  // reconnecting.
+  useEffect(() => {
+    if (phase !== 'ready') return undefined;
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') loadData({ silent: true });
+    };
+    const timer = setInterval(refreshWhenVisible, 60000);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+    };
+  }, [phase, loadData]);
+
   useEffect(() => {
     const onKey = (event) => {
       if (event.key === 'Escape') {
@@ -547,7 +564,7 @@ export default function AdminApp() {
               )}
             >
               {live ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
-              <span>{live ? 'লাইভ কানেক্টেড' : 'লোকাল মোড'}</span>
+              <span>{live ? 'লাইভ কানেক্টেড' : 'অটো-সিঙ্ক চলছে'}</span>
             </span>
             <button
               type="button"
