@@ -12,6 +12,11 @@ const CACHE_INVALIDATING_TYPES = new Set([
   'restore',
 ]);
 
+// Only product and banner edits change the bytes behind /media URLs. Clearing
+// the transformed-image cache for every new order would force expensive WebP
+// work on the next storefront/admin visit for no benefit.
+const MEDIA_INVALIDATING_TYPES = new Set(['products', 'banners', 'restore']);
+
 export function addSseClient(req, res) {
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache, no-transform');
@@ -42,7 +47,7 @@ export function addSseClient(req, res) {
 export function broadcast(type = 'change', payload = {}) {
   if (CACHE_INVALIDATING_TYPES.has(type)) {
     invalidateCaches();
-    clearMediaCache();
+    if (MEDIA_INVALIDATING_TYPES.has(type)) clearMediaCache();
   }
   const data = JSON.stringify({ type, ...payload, at: Date.now() });
   for (const client of clients) {
