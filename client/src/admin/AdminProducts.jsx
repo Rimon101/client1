@@ -56,6 +56,8 @@ export default function AdminProducts({ data, query, run, reload, confirmAction,
   const [uploading, setUploading] = useState(false);
   const [imageUrl, setImageUrl] = useState('');
   const fileRef = useRef(null);
+  const uploadSessionRef = useRef(0);
+  const stockBaselineRef = useRef(null);
 
   const set = (key, value) => setForm((current) => ({ ...current, [key]: value }));
 
@@ -69,6 +71,8 @@ export default function AdminProducts({ data, query, run, reload, confirmAction,
   const pager = usePagination(products, 20, query);
 
   const resetForm = () => {
+    uploadSessionRef.current += 1;
+    stockBaselineRef.current = null;
     setEditingId(null);
     setForm(blankForm(categories));
     setImageUrl('');
@@ -80,6 +84,14 @@ export default function AdminProducts({ data, query, run, reload, confirmAction,
     if (images.length > 5) {
       notify('সর্বোচ্চ ৫টি ছবি দেখানো হয়েছে; বাড়তি ছবি বাদ যাবে।', 'error');
     }
+    uploadSessionRef.current += 1;
+    // Absolute stock/sold values can be stale when an order arrives during
+    // editing. Remember the values the admin actually started from and send
+    // deltas, so the server can preserve concurrent order changes.
+    stockBaselineRef.current = {
+      sold: Math.max(0, Number(product.sold) || 0),
+      left: Math.max(0, Number(product.left) || 0),
+    };
     setEditingId(product.id);
     setImageUrl('');
     setForm({
@@ -121,6 +133,7 @@ export default function AdminProducts({ data, query, run, reload, confirmAction,
     }
     const selected = files.slice(0, remaining);
     const skipped = files.length - selected.length;
+    const session = uploadSessionRef.current;
     setUploading(true);
     try {
       const results = await Promise.allSettled(
@@ -134,6 +147,9 @@ export default function AdminProducts({ data, query, run, reload, confirmAction,
         const firstError = results.find((result) => result.status === 'rejected');
         throw new Error(firstError?.reason?.message || 'ছবি আপলোড করা যায়নি।');
       }
+      // If the admin switched products or reset the form while compression was
+      // running, discard these images instead of attaching them to another item.
+      if (uploadSessionRef.current !== session) return;
       setForm((current) => ({
         ...current,
         images: [...new Set([...current.images, ...uploaded])].slice(0, 5),
@@ -203,6 +219,8 @@ export default function AdminProducts({ data, query, run, reload, confirmAction,
       notify('কমপক্ষে একটি কালার অপশন নির্বাচন করুন।', 'error');
       return;
     }
+    const sold = Math.max(0, Number(form.sold) || 0);
+    const left = Math.max(0, Number(form.left) || 0);
     const payload = {
       name: form.name.trim(),
       category: form.category || categories[0]?.name,
@@ -211,8 +229,8 @@ export default function AdminProducts({ data, query, run, reload, confirmAction,
       discountLabel: form.discountLabel.trim(),
       image: form.images[0]?.trim() || '',
       galleryImages: form.images.slice(1).map((image) => image.trim()).filter(Boolean),
-      sold: Math.max(0, Number(form.sold) || 0),
-      left: Math.max(0, Number(form.left) || 0),
+      sold,
+      left,
       colors: form.colors,
       shortDesc: form.shortDesc.trim(),
       specs: form.specs
@@ -222,6 +240,10 @@ export default function AdminProducts({ data, query, run, reload, confirmAction,
       isFlashBadge: !!form.isFlashBadge,
       freeDelivery: !!form.freeDelivery,
     };
+    if (editingId && stockBaselineRef.current) {
+      payload.soldDelta = sold - stockBaselineRef.current.sold;
+      payload.leftDelta = left - stockBaselineRef.current.left;
+    }
     setSaving(true);
     const result = editingId
       ? await run(

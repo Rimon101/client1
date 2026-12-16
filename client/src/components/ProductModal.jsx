@@ -25,6 +25,7 @@ export default function ProductModal() {
     setProductModal,
     addToCart,
     buyNow,
+    products,
     settings,
   } = useApp();
   const [quantity, setQuantity] = useState(1);
@@ -33,27 +34,49 @@ export default function ProductModal() {
   const [imageError, setImageError] = useState(false);
   const [activeImage, setActiveImage] = useState('');
 
-  const product = productModal;
+  // productModal is the snapshot captured at click time. Prefer the live store
+  // product so price, stock, images and colors stay current during SSE refreshes.
+  const product = useMemo(() => {
+    if (!productModal) return null;
+    return products.find((item) => item.id === productModal.id) || productModal;
+  }, [productModal, products]);
 
   useEffect(() => {
-    if (!product) return;
+    if (!productModal) return;
     setQuantity(1);
     setLiked(false);
     setImageError(false);
-    setActiveImage(product.image);
-    setColor(product.colors?.[0] || 'White');
+    setActiveImage(productModal.image);
+    setColor(productModal.colors?.[0] || 'White');
     pixelTrack('ViewContent', {
-      content_ids: [product.id],
-      content_name: product.name,
+      content_ids: [productModal.id],
+      content_name: productModal.name,
       content_type: 'product',
-      content_category: product.category,
-      value: Number(product.price) || 0,
+      content_category: productModal.category,
+      value: Number(productModal.price) || 0,
       currency: 'BDT',
     });
+  }, [productModal]);
+
+  useEffect(() => {
+    if (!product) return;
+    if (!product.colors?.length) {
+      if (color !== 'White') setColor('White');
+      return;
+    }
+    if (!product.colors.includes(color)) setColor(product.colors[0]);
+  }, [product, color]);
+
+  useEffect(() => {
+    if (!product) return;
+    const gallery = [product.image, ...(product.galleryImages || [])].filter(Boolean);
+    setActiveImage((current) =>
+      current && gallery.includes(current) ? current : product.image || '',
+    );
   }, [product]);
 
   useEffect(() => {
-    if (!product) return undefined;
+    if (!productModal) return undefined;
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const onKey = (event) => {
@@ -64,7 +87,7 @@ export default function ProductModal() {
       document.body.style.overflow = previous;
       window.removeEventListener('keydown', onKey);
     };
-  }, [product, setProductModal]);
+  }, [productModal, setProductModal]);
 
   const colors = useMemo(() => {
     if (!product?.colors?.length) {

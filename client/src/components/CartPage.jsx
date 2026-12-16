@@ -59,7 +59,9 @@ export default function CartPage() {
       return;
     }
     setError('');
-    saveProfile({ name: name.trim(), phone: cleanPhone, address: address.trim() });
+    const normalizedPhone = /^1[3-9]\d{8}$/.test(cleanPhone) ? `0${cleanPhone}` : cleanPhone;
+    setPhone(normalizedPhone);
+    saveProfile({ name: name.trim(), phone: normalizedPhone, address: address.trim() });
     setEditing(false);
   };
 
@@ -184,7 +186,7 @@ export default function CartPage() {
             </div>
           ) : (
             <div className="space-y-3">
-              {cartItems.map((item, index) => (
+              {cartItems.map((item) => (
                 <div
                   key={`${item.productId}-${item.color}`}
                   className="flex gap-3.5 p-3 rounded-2xl border border-[#ebe6da] bg-[#faf9f6]"
@@ -213,7 +215,7 @@ export default function CartPage() {
                       </div>
                       <button
                         type="button"
-                        onClick={() => removeFromCart(index)}
+                        onClick={() => removeFromCart(item.cartIndex)}
                         aria-label={`${item.product.name} সরিয়ে ফেলুন`}
                         className="text-neutral-400 hover:text-red-600 p-1 shrink-0"
                       >
@@ -230,7 +232,7 @@ export default function CartPage() {
                       <div className="flex items-center border border-[#dfd8c5] bg-white rounded-lg overflow-hidden">
                         <button
                           type="button"
-                          onClick={() => updateCartQuantity(index, item.quantity - 1)}
+                          onClick={() => updateCartQuantity(item.cartIndex, item.quantity - 1)}
                           aria-label="পরিমাণ কমান"
                           className="w-8 h-8 flex items-center justify-center hover:bg-neutral-100"
                         >
@@ -241,7 +243,7 @@ export default function CartPage() {
                         </span>
                         <button
                           type="button"
-                          onClick={() => updateCartQuantity(index, item.quantity + 1)}
+                          onClick={() => updateCartQuantity(item.cartIndex, item.quantity + 1)}
                           aria-label="পরিমাণ বাড়ান"
                           className="w-8 h-8 flex items-center justify-center hover:bg-neutral-100"
                         >

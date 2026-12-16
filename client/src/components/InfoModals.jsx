@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   BadgeCheck,
   CheckCircle2,
@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../AppContext.jsx';
 import { submitComplaint, trackOrder } from '../lib/api.js';
-import { ORDER_STATUSES, PAYMENT_LABELS } from '../lib/constants.js';
+import { ORDER_STATUSES, paymentLabel } from '../lib/constants.js';
 import { taka } from '../lib/utils.js';
 
 function useModalBehavior(open, onClose) {
@@ -66,6 +66,7 @@ export function TrackOrderModal() {
   const [order, setOrder] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const requestRef = useRef(0);
 
   const close = () => setTrackOpen(false);
 
@@ -77,21 +78,27 @@ export function TrackOrderModal() {
       setError('অর্ডার আইডি লিখুন।');
       return;
     }
+    const request = ++requestRef.current;
     setLoading(true);
     setError('');
     setOrder(null);
     try {
       const data = await trackOrder(value);
+      if (requestRef.current !== request) return;
       setOrder(data.order);
     } catch (err) {
+      if (requestRef.current !== request) return;
       setError(err?.message || 'অর্ডারটি খুঁজে পাওয়া যায়নি।');
     } finally {
-      setLoading(false);
+      if (requestRef.current === request) setLoading(false);
     }
   };
 
   useEffect(() => {
-    if (!trackOpen) return;
+    if (!trackOpen) {
+      requestRef.current += 1;
+      return;
+    }
     setQuery(trackId || '');
     setError('');
     setOrder(null);
@@ -191,7 +198,7 @@ export function TrackOrderModal() {
               <div className="flex items-center justify-between gap-2">
                 <span className="text-neutral-500">পেমেন্ট মাধ্যম</span>
                 <span className="font-semibold text-[#141518]">
-                  {PAYMENT_LABELS[order.paymentMethod] || order.paymentMethod}
+                  {paymentLabel(order.paymentMethod)}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">

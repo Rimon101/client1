@@ -44,6 +44,12 @@ export const PAYMENT_METHODS = [
   { id: 'card', label: 'কার্ড' },
 ];
 
+export function paymentLabel(id) {
+  return Object.prototype.hasOwnProperty.call(PAYMENT_LABELS, id)
+    ? PAYMENT_LABELS[id]
+    : String(id || '');
+}
+
 export const ADMIN_TABS = [
   { id: 'dashboard', label: 'Dashboard', icon: 'LayoutDashboard' },
   { id: 'products', label: 'প্রোডাক্ট আপলোড', icon: 'CloudUpload' },

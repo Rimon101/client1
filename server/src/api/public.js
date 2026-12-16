@@ -38,6 +38,8 @@ const trackLimiter = createRateLimiter({
 });
 const couponLimiter = createRateLimiter({ windowMs: 60 * 1000, max: 30 });
 
+const PAYMENT_METHOD_IDS = new Set(['cod', 'bkash', 'nagad', 'rocket', 'card']);
+
 const clean = (value, max = 300) =>
   String(value ?? '')
     .replace(/\u0000/g, '')
@@ -152,11 +154,15 @@ publicRouter.post('/orders', orderLimiter, optionalUser, async (req, res) => {
   if (items.length > 50) {
     return res.status(400).json({ error: 'একসাথে সর্বোচ্চ ৫০ ধরনের পণ্য অর্ডার করা যাবে।' });
   }
-  if (!settings.enabledPayments?.[paymentMethod]) {
+  if (
+    !PAYMENT_METHOD_IDS.has(paymentMethod) ||
+    settings.enabledPayments?.[paymentMethod] !== true
+  ) {
     return res.status(400).json({ error: 'এই পেমেন্ট মাধ্যমটি বর্তমানে চালু নেই।' });
   }
 
   const resolved = [];
+  const stockByProduct = new Map();
   for (const raw of items) {
     const product = db
       .prepare('SELECT * FROM products WHERE id = ? AND active = 1')
@@ -164,17 +170,27 @@ publicRouter.post('/orders', orderLimiter, optionalUser, async (req, res) => {
     if (!product) {
       return res.status(400).json({ error: 'কিছু পণ্য পাওয়া যাচ্ছে না। কার্ট রিফ্রেশ করুন।' });
     }
-    const qty = Math.max(1, Math.min(99, Number(raw?.quantity) || 1));
+    const qty = Math.max(1, Math.min(99, Math.floor(Number(raw?.quantity) || 1)));
     const color = clean(raw?.color, 40) || 'White';
-    if (product.stock <= 0) {
-      return res.status(409).json({ error: `"${product.name}" বর্তমানে স্টকে নেই।` });
-    }
-    if (qty > product.stock) {
-      return res
-        .status(409)
-        .json({ error: `"${product.name}" এর স্টকে মাত্র ${product.stock} পিস আছে।` });
-    }
     resolved.push({ product: productFromRow(product), quantity: qty, color });
+    const current = stockByProduct.get(product.id);
+    stockByProduct.set(product.id, {
+      product,
+      quantity: (current?.quantity || 0) + qty,
+    });
+  }
+
+  // The cart keys lines by product + color, so the same product can appear
+  // multiple times. Validate the combined quantity against stock.
+  for (const entry of stockByProduct.values()) {
+    if (entry.product.stock <= 0) {
+      return res.status(409).json({ error: `"${entry.product.name}" বর্তমানে স্টকে নেই।` });
+    }
+    if (entry.quantity > entry.product.stock) {
+      return res.status(409).json({
+        error: `"${entry.product.name}" এর স্টকে মাত্র ${entry.product.stock} পিস আছে।`,
+      });
+    }
   }
 
   const subtotal = resolved.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
@@ -239,10 +255,22 @@ publicRouter.post('/orders', orderLimiter, optionalUser, async (req, res) => {
       timestamp,
     );
     const updateStock = db.prepare(
-      'UPDATE products SET stock = MAX(0, stock - ?), sold = sold + ? WHERE id = ?',
+      'UPDATE products SET stock = stock - ?, sold = sold + ? WHERE id = ? AND stock >= ?',
     );
-    for (const item of resolved) {
-      updateStock.run(item.quantity, item.quantity, item.product.id);
+    for (const entry of stockByProduct.values()) {
+      const info = updateStock.run(
+        entry.quantity,
+        entry.quantity,
+        entry.product.id,
+        entry.quantity,
+      );
+      if (!info.changes) {
+        const conflict = new Error(
+          `"${entry.product.name}" এর স্টক ইতিমধ্যে পরিবর্তন হয়েছে। কার্ট রিফ্রেশ করুন।`,
+        );
+        conflict.status = 409;
+        throw conflict;
+      }
     }
     db.exec('COMMIT');
   } catch (error) {
@@ -251,6 +279,7 @@ publicRouter.post('/orders', orderLimiter, optionalUser, async (req, res) => {
     } catch {
       /* noop */
     }
+    if (error.status === 409) return res.status(409).json({ error: error.message });
     console.error('Order creation failed:', error);
     return res.status(500).json({ error: 'অর্ডার সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।' });
   }
@@ -261,7 +290,9 @@ publicRouter.post('/orders', orderLimiter, optionalUser, async (req, res) => {
     message: `${customerName} (${phone}) · ${formatTaka(total)} · ${PAYMENT_LABELS[paymentMethod] || paymentMethod}`,
     orderId: id,
   });
-  broadcast('orders', { id });
+  // The public SSE stream is unauthenticated; an order id is a tracking
+  // secret, so broadcast only the change signal.
+  broadcast('orders');
 
   const order = orderFromRow(db.prepare('SELECT * FROM orders WHERE id = ?').get(id));
   sendNtfy(settings, {

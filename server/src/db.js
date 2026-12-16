@@ -274,7 +274,13 @@ function seed() {
   }
 
   if (!db.prepare('SELECT id FROM admin WHERE id = 1').get()) {
-    const initialPin = String(process.env.ADMIN_PIN || '1234');
+    let initialPin = String(process.env.ADMIN_PIN || '').trim();
+    if (!initialPin) {
+      if (process.env.NODE_ENV === 'production') {
+        throw new Error('ADMIN_PIN must be set before creating the production admin account.');
+      }
+      initialPin = '1234';
+    }
     db.prepare('INSERT INTO admin(id, pin_hash, updated_at) VALUES(1, ?, ?)').run(
       hashPin(initialPin),
       stamp,

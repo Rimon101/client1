@@ -9,7 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../AppContext.jsx';
-import { PAYMENT_LABELS } from '../lib/constants.js';
+import { paymentLabel } from '../lib/constants.js';
 import { taka } from '../lib/utils.js';
 
 export default function OrderSuccess() {
@@ -92,7 +92,7 @@ export default function OrderSuccess() {
                 <CreditCard className="w-3.5 h-3.5" /> পেমেন্ট মাধ্যম
               </span>
               <span className="font-semibold">
-                {PAYMENT_LABELS[order.paymentMethod] || order.paymentMethod}
+                {paymentLabel(order.paymentMethod)}
               </span>
             </div>
             {reference && (

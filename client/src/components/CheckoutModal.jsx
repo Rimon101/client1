@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BadgeCheck,
   CheckCircle2,
@@ -277,6 +277,7 @@ export default function CheckoutModal() {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [goPayOpen, setGoPayOpen] = useState(false);
+  const checkoutInitializedRef = useRef(false);
 
   const enabledMethods = useMemo(
     () => PAYMENT_METHODS.filter((method) => settings.enabledPayments?.[method.id] !== false),
@@ -284,9 +285,19 @@ export default function CheckoutModal() {
   );
 
   useEffect(() => {
-    if (!checkoutOpen) return;
+    if (!checkoutOpen) {
+      checkoutInitializedRef.current = false;
+      return;
+    }
+    // Only initialise once per checkout session. Store refreshes from SSE
+    // replace checkoutItems/settings identities and must not wipe a form the
+    // customer is already filling in.
+    if (checkoutInitializedRef.current) return;
+    checkoutInitializedRef.current = true;
+    const savedPhone = String(profile.phone || (user?.phone ? `0${user.phone}` : ''))
+      .replace(/\D/g, '');
     setName(profile.name || user?.name || '');
-    setPhone(profile.phone || (user?.phone ? `0${user.phone}` : ''));
+    setPhone(savedPhone.length === 10 && savedPhone.startsWith('1') ? `0${savedPhone}` : savedPhone);
     setAddress(profile.address || '');
     setArea('dhaka');
     setCouponInput('');

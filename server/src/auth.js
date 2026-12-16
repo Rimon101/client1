@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { sessionSecret } from './db.js';
+import { db, sessionSecret } from './db.js';
 
 const ADMIN_COOKIE = 'aponjon_admin';
 const USER_COOKIE = 'aponjon_user';
@@ -49,7 +49,9 @@ export function clearAdminSession(res) {
 }
 
 export function getAdminSession(req) {
-  return decode(req.cookies?.[ADMIN_COOKIE]);
+  const payload = decode(req.cookies?.[ADMIN_COOKIE]);
+  // Customer tokens share the same signer, so the role claim is mandatory.
+  return payload?.sub === 'admin' ? payload : null;
 }
 
 export function requireAdmin(req, res, next) {
@@ -75,16 +77,35 @@ export function getUserSession(req) {
   return payload;
 }
 
+function userStatus(id) {
+  if (!id) return null;
+  return db.prepare('SELECT status FROM users WHERE id = ?').get(id)?.status ?? null;
+}
+
 export function requireUser(req, res, next) {
   const payload = getUserSession(req);
   if (!payload) return res.status(401).json({ error: 'অনুগ্রহ করে লগইন করুন।' });
+  const status = userStatus(payload.id);
+  if (!status) return res.status(401).json({ error: 'অনুগ্রহ করে আবার লগইন করুন।' });
+  if (status === 'blocked') {
+    return res.status(403).json({ error: 'আপনার অ্যাকাউন্ট ব্লক করা হয়েছে।' });
+  }
   req.userId = payload.id;
   next();
 }
 
-export function optionalUser(req, _res, next) {
+export function optionalUser(req, res, next) {
   const payload = getUserSession(req);
-  req.userId = payload?.id ?? null;
+  if (!payload) {
+    req.userId = null;
+    return next();
+  }
+  const status = userStatus(payload.id);
+  if (!status) return res.status(401).json({ error: 'অনুগ্রহ করে আবার লগইন করুন।' });
+  if (status === 'blocked') {
+    return res.status(403).json({ error: 'আপনার অ্যাকাউন্ট ব্লক করা হয়েছে।' });
+  }
+  req.userId = payload.id;
   next();
 }
 

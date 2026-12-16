@@ -330,10 +330,10 @@ export function AppProvider({ children }) {
 
   const cartItems = useMemo(() => {
     return cart
-      .map((item) => {
+      .map((item, cartIndex) => {
         const product = store.products.find((p) => p.id === item.productId);
         if (!product) return null;
-        return { ...item, product };
+        return { ...item, cartIndex, product };
       })
       .filter(Boolean);
   }, [cart, store.products]);

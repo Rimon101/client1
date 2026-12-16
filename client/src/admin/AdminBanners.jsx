@@ -53,8 +53,11 @@ export default function AdminBanners({ data, query, run, reload, confirmAction, 
   });
   const [timer, setTimer] = useState(() => buildTimerValues(settings.flashSaleEndAt));
   const fileRef = useRef(null);
+  const flashDirtyRef = useRef(false);
 
   useEffect(() => {
+    // SSE refreshes replace `settings`; never discard an in-progress edit.
+    if (flashDirtyRef.current) return;
     setFlash({
       title: settings.flashSaleTitle,
       subtitle: settings.flashSaleSubtitle,
@@ -63,6 +66,16 @@ export default function AdminBanners({ data, query, run, reload, confirmAction, 
     });
     setTimer(buildTimerValues(settings.flashSaleEndAt));
   }, [settings]);
+
+  const updateFlash = (key, value) => {
+    flashDirtyRef.current = true;
+    setFlash((current) => ({ ...current, [key]: value }));
+  };
+
+  const changeTimer = (key, value) => {
+    flashDirtyRef.current = true;
+    setTimer((current) => ({ ...current, [key]: value }));
+  };
 
   const banners = useMemo(
     () =>
@@ -154,7 +167,6 @@ export default function AdminBanners({ data, query, run, reload, confirmAction, 
     const result = await run(
       () =>
         adminSaveSettings({
-          ...settings,
           flashSaleTitle: flash.title,
           flashSaleSubtitle: flash.subtitle,
           flashSaleEnabled: flash.enabled,
@@ -164,7 +176,10 @@ export default function AdminBanners({ data, query, run, reload, confirmAction, 
       'ফ্ল্যাশ সেল ও টাইমার সেভ হয়েছে!',
     );
     setSavingSale(false);
-    if (result.ok) await reload();
+    if (result.ok) {
+      flashDirtyRef.current = false;
+      await reload();
+    }
   };
 
   return (
@@ -249,12 +264,12 @@ export default function AdminBanners({ data, query, run, reload, confirmAction, 
           <div className="mt-3 space-y-3">
             <Switch
               checked={flash.enabled}
-              onChange={(next) => setFlash((current) => ({ ...current, enabled: next }))}
+              onChange={(next) => updateFlash('enabled', next)}
               label="ফ্ল্যাশ সেল সেকশন দেখান"
             />
             <Switch
               checked={flash.timerEnabled}
-              onChange={(next) => setFlash((current) => ({ ...current, timerEnabled: next }))}
+              onChange={(next) => updateFlash('timerEnabled', next)}
               label="কাউন্টডাউন টাইমার দেখান"
             />
             <p className="text-[11px] text-neutral-400">
@@ -264,9 +279,7 @@ export default function AdminBanners({ data, query, run, reload, confirmAction, 
               <input
                 type="text"
                 value={flash.title}
-                onChange={(event) =>
-                  setFlash((current) => ({ ...current, title: event.target.value }))
-                }
+                onChange={(event) => updateFlash('title', event.target.value)}
                 className={inputClass}
               />
             </Field>
@@ -274,9 +287,7 @@ export default function AdminBanners({ data, query, run, reload, confirmAction, 
               <input
                 type="text"
                 value={flash.subtitle}
-                onChange={(event) =>
-                  setFlash((current) => ({ ...current, subtitle: event.target.value }))
-                }
+                onChange={(event) => updateFlash('subtitle', event.target.value)}
                 className={inputClass}
               />
             </Field>
@@ -286,7 +297,7 @@ export default function AdminBanners({ data, query, run, reload, confirmAction, 
                   type="number"
                   min="0"
                   value={timer.days}
-                  onChange={(event) => setTimer((t) => ({ ...t, days: event.target.value }))}
+                  onChange={(event) => changeTimer('days', event.target.value)}
                   className={cx(inputClass, 'px-2 text-xs font-mono-num')}
                 />
               </Field>
@@ -296,7 +307,7 @@ export default function AdminBanners({ data, query, run, reload, confirmAction, 
                   min="0"
                   max="23"
                   value={timer.hours}
-                  onChange={(event) => setTimer((t) => ({ ...t, hours: event.target.value }))}
+                  onChange={(event) => changeTimer('hours', event.target.value)}
                   className={cx(inputClass, 'px-2 text-xs font-mono-num')}
                 />
               </Field>
@@ -306,7 +317,7 @@ export default function AdminBanners({ data, query, run, reload, confirmAction, 
                   min="0"
                   max="59"
                   value={timer.mins}
-                  onChange={(event) => setTimer((t) => ({ ...t, mins: event.target.value }))}
+                  onChange={(event) => changeTimer('mins', event.target.value)}
                   className={cx(inputClass, 'px-2 text-xs font-mono-num')}
                 />
               </Field>
@@ -316,7 +327,7 @@ export default function AdminBanners({ data, query, run, reload, confirmAction, 
                   min="0"
                   max="59"
                   value={timer.secs}
-                  onChange={(event) => setTimer((t) => ({ ...t, secs: event.target.value }))}
+                  onChange={(event) => changeTimer('secs', event.target.value)}
                   className={cx(inputClass, 'px-2 text-xs font-mono-num')}
                 />
               </Field>

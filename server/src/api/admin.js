@@ -19,6 +19,7 @@ import {
   uid,
   setMeta,
   addNotification,
+  safeJson,
 } from '../db.js';
 import {
   setAdminSession,
@@ -284,6 +285,17 @@ function productPayload(input, existing = {}) {
     throw error;
   }
   const images = allImages.slice(0, 5);
+  // The edit form sends deltas from the values it started with. Applying those
+  // to the current row preserves stock/sold changes made by orders while the
+  // form was open. Absolute values are still accepted for new products and
+  // older clients.
+  const applyStock = (deltaKey, absoluteValue, currentValue) => {
+    if (input[deltaKey] === undefined) {
+      return Math.max(0, Number(absoluteValue ?? currentValue) || 0);
+    }
+    const delta = Math.trunc(Number(input[deltaKey]) || 0);
+    return Math.max(0, (Number(currentValue) || 0) + delta);
+  };
   return {
     name,
     category,
@@ -295,8 +307,8 @@ function productPayload(input, existing = {}) {
     image: images[0] || '',
     galleryImages: images.slice(1),
     colors: colors.length ? colors : ['White'],
-    sold: Math.max(0, Number(input.sold ?? existing.sold) || 0),
-    left: Math.max(0, Number(input.left ?? existing.left) || 0),
+    sold: applyStock('soldDelta', input.sold, existing.sold),
+    left: applyStock('leftDelta', input.left, existing.left),
     shortDesc: clean(input.shortDesc ?? existing.shortDesc, 1000),
     specs,
     active: input.active === undefined ? existing.active !== false : !!input.active,
@@ -686,17 +698,52 @@ adminRouter.put('/orders/:id', (req, res) => {
       orderId: row.id,
     });
   }
-  broadcast('orders', { id: row.id });
+  broadcast('orders');
   res.json({
     order: orderFromRow(db.prepare('SELECT * FROM orders WHERE id = ?').get(row.id)),
   });
 });
 
 adminRouter.delete('/orders/:id', (req, res) => {
-  const info = db.prepare('DELETE FROM orders WHERE id = ?').run(req.params.id);
-  if (!info.changes) return res.status(404).json({ error: 'অর্ডার পাওয়া যায়নি।' });
-  broadcast('orders');
-  res.json({ ok: true });
+  const row = db.prepare('SELECT * FROM orders WHERE id = ?').get(req.params.id);
+  if (!row) return res.status(404).json({ error: 'অর্ডার পাওয়া যায়নি।' });
+
+  // Deleting an unshipped order is the app's cancellation path, so put its
+  // units back. Shipped/delivered orders are not restocked because the goods
+  // have already left the shop.
+  const statusIndex = ORDER_STATUSES.indexOf(row.status);
+  const shouldRestock = statusIndex === 0 || statusIndex === 1;
+  const items = safeJson(row.items, []);
+  const restock = db.prepare(
+    'UPDATE products SET stock = stock + ?, sold = MAX(0, sold - ?) WHERE id = ?',
+  );
+
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    let stockChanged = false;
+    if (shouldRestock) {
+      for (const item of Array.isArray(items) ? items : []) {
+        const productId = String(item?.productId || '');
+        const quantity = Math.max(0, Math.floor(Number(item?.quantity) || 0));
+        if (!productId || !quantity) continue;
+        const info = restock.run(quantity, quantity, productId);
+        if (info.changes) stockChanged = true;
+      }
+    }
+    db.prepare('DELETE FROM orders WHERE id = ?').run(row.id);
+    db.exec('COMMIT');
+    broadcast('orders');
+    if (stockChanged) broadcast('products');
+    res.json({ ok: true });
+  } catch (error) {
+    try {
+      db.exec('ROLLBACK');
+    } catch {
+      /* noop */
+    }
+    console.error('Order delete failed:', error);
+    res.status(500).json({ error: 'অর্ডার মুছে ফেলা যায়নি। আবার চেষ্টা করুন।' });
+  }
 });
 
 // ---------- Visitors ----------

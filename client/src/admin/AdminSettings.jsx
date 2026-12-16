@@ -46,15 +46,22 @@ export default function AdminSettings({ data, run, reload, confirmAction, notify
     () => localStorage.getItem('aponjon_admin_browser_alerts') === '1',
   );
   const logoRef = useRef(null);
+  const dirtyRef = useRef(false);
 
   useEffect(() => {
+    // Live refreshes must not overwrite fields the admin is still editing.
+    if (dirtyRef.current) return;
     setForm(settings);
     setTimer(buildTimerValues(settings.flashSaleEndAt));
   }, [settings]);
 
-  const set = (key, value) => setForm((current) => ({ ...current, [key]: value }));
+  const set = (key, value) => {
+    dirtyRef.current = true;
+    setForm((current) => ({ ...current, [key]: value }));
+  };
 
   const setPayment = (id) => {
+    dirtyRef.current = true;
     setForm((current) => ({
       ...current,
       enabledPayments: {
@@ -65,6 +72,7 @@ export default function AdminSettings({ data, run, reload, confirmAction, notify
   };
 
   const setWallet = (key, value) => {
+    dirtyRef.current = true;
     setForm((current) => ({
       ...current,
       merchantWallets: { ...current.merchantWallets, [key]: value },
@@ -126,7 +134,15 @@ export default function AdminSettings({ data, run, reload, confirmAction, notify
       'সব সেটিংস সফলভাবে সেভ হয়েছে!',
     );
     setSaving(false);
-    if (result.ok) await reload();
+    if (result.ok) {
+      dirtyRef.current = false;
+      await reload();
+    }
+  };
+
+  const changeTimer = (key, value) => {
+    dirtyRef.current = true;
+    setTimer((current) => ({ ...current, [key]: value }));
   };
 
   const reset = async () => {
@@ -138,7 +154,10 @@ export default function AdminSettings({ data, run, reload, confirmAction, notify
     });
     if (!confirmed) return;
     const result = await run(() => adminResetSettings(), 'সেটিংস ডিফল্টে রিসেট হয়েছে।');
-    if (result.ok) await reload();
+    if (result.ok) {
+      dirtyRef.current = false;
+      await reload();
+    }
   };
 
   const saveTimer = async () => {
@@ -153,8 +172,12 @@ export default function AdminSettings({ data, run, reload, confirmAction, notify
       `ফ্ল্যাশ সেল টাইমার (${bn(timer.days)} দিন) সেভ হয়েছে!`,
     );
     if (result.ok) {
-      set('flashSaleEndAt', endAt);
-      set('flashSaleTimerEnabled', true);
+      setForm((current) => ({
+        ...current,
+        flashSaleEndAt: endAt,
+        flashSaleTimerEnabled: true,
+      }));
+      dirtyRef.current = false;
       await reload();
     }
   };
@@ -450,7 +473,7 @@ export default function AdminSettings({ data, run, reload, confirmAction, notify
                   type="number"
                   min="0"
                   value={timer.days}
-                  onChange={(event) => setTimer((t) => ({ ...t, days: event.target.value }))}
+                  onChange={(event) => changeTimer('days', event.target.value)}
                   className={cx(inputClass, 'font-mono-num')}
                 />
               </Field>
@@ -460,7 +483,7 @@ export default function AdminSettings({ data, run, reload, confirmAction, notify
                   min="0"
                   max="23"
                   value={timer.hours}
-                  onChange={(event) => setTimer((t) => ({ ...t, hours: event.target.value }))}
+                  onChange={(event) => changeTimer('hours', event.target.value)}
                   className={cx(inputClass, 'font-mono-num')}
                 />
               </Field>
@@ -470,7 +493,7 @@ export default function AdminSettings({ data, run, reload, confirmAction, notify
                   min="0"
                   max="59"
                   value={timer.mins}
-                  onChange={(event) => setTimer((t) => ({ ...t, mins: event.target.value }))}
+                  onChange={(event) => changeTimer('mins', event.target.value)}
                   className={cx(inputClass, 'font-mono-num')}
                 />
               </Field>
@@ -480,7 +503,7 @@ export default function AdminSettings({ data, run, reload, confirmAction, notify
                   min="0"
                   max="59"
                   value={timer.secs}
-                  onChange={(event) => setTimer((t) => ({ ...t, secs: event.target.value }))}
+                  onChange={(event) => changeTimer('secs', event.target.value)}
                   className={cx(inputClass, 'font-mono-num')}
                 />
               </Field>

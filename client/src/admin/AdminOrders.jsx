@@ -9,7 +9,7 @@ import {
   ShoppingCart,
   Trash2,
 } from 'lucide-react';
-import { ORDER_STATUSES, PAYMENT_LABELS } from '../lib/constants.js';
+import { ORDER_STATUSES, paymentLabel } from '../lib/constants.js';
 import { adminDeleteOrder, adminUpdateOrder } from '../lib/api.js';
 import {
   bn,
@@ -158,7 +158,7 @@ export default function AdminOrders({ data, query, run, reload, confirmAction, n
                       <span>
                         পেমেন্ট:{' '}
                         <strong className="text-neutral-700">
-                          {PAYMENT_LABELS[order.paymentMethod] || order.paymentMethod}
+                          {paymentLabel(order.paymentMethod)}
                         </strong>
                       </span>
                       {order.couponCode && (
@@ -300,7 +300,7 @@ export default function AdminOrders({ data, query, run, reload, confirmAction, n
                       <div className="text-[11px] font-bold text-neutral-600">পেমেন্ট তথ্য</div>
                       <div className="text-[11px] text-neutral-500 flex items-center gap-1">
                         <CreditCard className="w-3.5 h-3.5" />
-                        {PAYMENT_LABELS[order.paymentMethod] || order.paymentMethod}
+                        {paymentLabel(order.paymentMethod)}
                       </div>
                       <div className="text-[11px] text-neutral-500">
                         স্ট্যাটাস: {PAYMENT_STATUS_LABELS[order.paymentStatus] || order.paymentStatus}

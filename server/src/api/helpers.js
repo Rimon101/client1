@@ -1,6 +1,5 @@
 import crypto from 'node:crypto';
 import {
-  compactOrderItems,
   db,
   getSettings,
   productFromRow,
@@ -13,6 +12,7 @@ import {
   visitorFromRow,
   notificationFromRow,
   now,
+  safeJson,
 } from '../db.js';
 import { ORDER_STATUSES } from '../defaults.js';
 import { MEDIA_TRANSFORM } from '../media.js';
@@ -342,12 +342,24 @@ export function exportBackup() {
     version: 1,
     exportedAt: now(),
     settings: data.settings,
-    products: data.products,
+    // Export raw rows: admin payloads replace uploaded data URLs with
+    // /media/... references, which would make a restored backup lose every
+    // uploaded product and banner image.
+    products: db
+      .prepare('SELECT * FROM products ORDER BY rowid ASC')
+      .all()
+      .map(productFromRow),
     categories: data.categories,
-    banners: data.banners,
+    banners: db
+      .prepare('SELECT * FROM banners ORDER BY sort ASC, rowid ASC')
+      .all()
+      .map(bannerFromRow),
     coupons: data.coupons,
     users,
-    orders: db.prepare('SELECT * FROM orders ORDER BY created_at ASC').all().map(orderFromRow),
+    orders: db
+      .prepare('SELECT * FROM orders ORDER BY created_at ASC')
+      .all()
+      .map((row) => ({ ...orderFromRow(row), items: safeJson(row.items, []) })),
     complaints: db
       .prepare('SELECT * FROM complaints ORDER BY created_at ASC')
       .all()
@@ -483,7 +495,7 @@ export function restoreBackup(data) {
         String(o.phone || ''),
         String(o.address || ''),
         o.area === 'outside' ? 'outside' : 'dhaka',
-        JSON.stringify(compactOrderItems(arr(o.items))),
+        JSON.stringify(arr(o.items)),
         Number(o.subtotal) || 0,
         Number(o.deliveryFee) || 0,
         Number(o.discount) || 0,
@@ -542,21 +554,21 @@ export function restoreBackup(data) {
       );
     }
 
+    if (data.settings && typeof data.settings === 'object') {
+      const allowed = { ...data.settings };
+      delete allowed.adminPin;
+      delete allowed.adminPinEnabled;
+      const row = db.prepare('SELECT json FROM settings WHERE id = 1').get();
+      const current = row ? safeJson(row.json, {}) : {};
+      db.prepare('UPDATE settings SET json = ?, updated_at = ? WHERE id = 1').run(
+        JSON.stringify({ ...current, ...allowed }),
+        now(),
+      );
+    }
+
     db.exec('COMMIT');
   } catch (error) {
     db.exec('ROLLBACK');
     throw error;
-  }
-
-  if (data.settings && typeof data.settings === 'object') {
-    const allowed = { ...data.settings };
-    delete allowed.adminPin;
-    delete allowed.adminPinEnabled;
-    const row = db.prepare('SELECT json FROM settings WHERE id = 1').get();
-    const current = row ? JSON.parse(row.json) : {};
-    db.prepare('UPDATE settings SET json = ?, updated_at = ? WHERE id = 1').run(
-      JSON.stringify({ ...current, ...allowed }),
-      now(),
-    );
   }
 }
